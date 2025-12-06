@@ -1,0 +1,2310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>砚境 · InkScape</title>
+
+    <!-- Fonts: Noto Serif SC (Song), Noto Sans SC (Gothic) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            /* 羊皮淡雅主题：略微压低亮度与饱和度，提升阅读舒适度 */
+            --color-ink-bg: #e9dfd1;         /* 略微收灰的绢本底色 */
+            --color-ink-light: #e3d6c6;      /* 更浅一层宣纸感，减少刺眼感 */
+            --color-tianqing: #d89a4a;       /* 收敛一些的暖橘金 */
+            --color-songyan: #453126;        /* 深褐骨架，用于文字与描边 */
+            --color-silk: #3b2a21;           /* 主文字墨色，偏温润深褐 */
+            --color-gold: #d9b46a;           /* 柔和一点的金色点缀 */
+            --font-serif: 'Noto Serif SC', serif;
+            --font-sans: 'Noto Sans SC', sans-serif;
+        }
+
+        body {
+            background-color: var(--color-ink-bg);
+            color: var(--color-silk);
+            font-family: var(--font-sans);
+            -webkit-font-smoothing: antialiased;
+            overflow: hidden;
+        }
+
+        .bg-ink-base {
+            background-color: var(--color-ink-bg);
+            transition: background-color 0.4s ease;
+        }
+
+        .jade-scroll::-webkit-scrollbar { width: 4px; }
+        .jade-scroll::-webkit-scrollbar-track { background: transparent; }
+        .jade-scroll::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, rgba(243,163,92,0.18), rgba(243,163,92,0.72));
+            border-radius: 999px;
+            min-height: 40px;
+        }
+
+        .glass-panel {
+            /* 稍微压暗的羊皮玻璃底，边框更明显，文字更清晰 */
+            background: rgba(243, 233, 215, 0.96);
+            backdrop-filter: blur(18px) saturate(130%);
+            -webkit-backdrop-filter: blur(18px) saturate(130%);
+            border: 1px solid rgba(149, 115, 85, 0.55);
+            box-shadow: 0 10px 26px -14px rgba(80,60,40,0.55);
+            color: var(--color-silk);
+            transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease, color 0.3s ease;
+        }
+        /* 提升白色文字和细边框的可读性：统一加深颜色、略加粗 */
+        .glass-panel [class*="text-white"],
+        header [class*="text-white"],
+        nav [class*="text-white"] {
+            color: rgba(59, 42, 33, 0.96) !important;
+            font-weight: 500;
+        }
+        .glass-panel [class*="text-white/30"],
+        .glass-panel [class*="text-white/40"],
+        header [class*="text-white/30"],
+        header [class*="text-white/40"],
+        nav [class*="text-white/30"],
+        nav [class*="text-white/40"] {
+            color: rgba(59, 42, 33, 0.7) !important;
+        }
+        /* 让常用浅色边框在羊皮底上更清晰 */
+        .border-white\/8 {
+            border-color: rgba(149, 115, 85, 0.45) !important;
+        }
+        .border-white\/10 {
+            border-color: rgba(149, 115, 85, 0.4) !important;
+        }
+        .border-white\/15 {
+            border-color: rgba(149, 115, 85, 0.55) !important;
+        }
+
+        .ink-texture {
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        @keyframes ink-spread {
+            0% { transform: scale(0); opacity: 0.6; }
+            100% { transform: scale(3.5); opacity: 0; }
+        }
+        .ink-ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(243,163,92,0.45) 0%, rgba(59,34,26,0) 70%);
+            transform: scale(0);
+            pointer-events: none;
+            width: 90px;
+            height: 90px;
+            margin-left: -45px;
+            margin-top: -45px;
+        }
+        .animate-ink { animation: ink-spread 0.5s cubic-bezier(0.3,0.7,0.4,1) forwards; }
+
+        .card-hover-effect { transition: all 0.5s cubic-bezier(0.2,0.8,0.2,1); }
+        .card-hover-effect:hover {
+            transform: translate3d(0,-2px,0);
+            box-shadow: 0 16px 40px -10px rgba(0,0,0,0.5);
+            border-color: rgba(138,182,192,0.3);
+        }
+
+        .writing-vertical { writing-mode: vertical-rl; text-orientation: mixed; }
+        .font-serif-sc { font-family: var(--font-serif); }
+        .font-sans-sc { font-family: var(--font-sans); }
+        .text-gold { color: var(--color-gold); }
+
+        .fade-enter-active,
+        .fade-leave-active {
+            transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.2,0.8,0.2,1);
+        }
+        .fade-enter-from { opacity: 0; transform: scale(0.97) translateY(12px); }
+        .fade-leave-to { opacity: 0; transform: scale(1.01); }
+
+        .nav-icon path { transition: stroke 0.4s ease; }
+        .nav-item.active .nav-icon path {
+            stroke: var(--color-gold);
+            stroke-width: 1.5;
+            filter: drop-shadow(0 0 3px rgba(214,181,126,0.4));
+        }
+
+        /* 首页花体主标题 */
+        .hero-title {
+            font-family: var(--font-serif);
+            font-weight: 600;
+            letter-spacing: 0.4em;
+            color: #e0a14a;
+            text-shadow: 0 0 6px rgba(255, 204, 128, 0.65);
+        }
+        .hero-title span {
+            font-weight: 400;
+        }
+
+        /* 行测演练主按钮：精巧但醒目 */
+        .hc-main-button {
+            padding: 0.4rem 1.6rem;
+            border-radius: 999px;
+            border: 1px solid rgba(217, 141, 64, 0.9);
+            background: linear-gradient(90deg, #f6c27a, #f3a75a);
+            color: #3b2418;
+            font-family: var(--font-serif);
+            font-size: 0.8rem;
+            font-weight: 650;
+            letter-spacing: 0.4em;
+            text-indent: 0.4em;
+            box-shadow: 0 10px 24px -12px rgba(140, 90, 40, 0.85);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+        .hc-main-button:hover {
+            box-shadow: 0 12px 30px -14px rgba(140, 90, 40, 0.95);
+            filter: brightness(1.03);
+            transform: translateY(-1px);
+        }
+        .hc-main-button:active {
+            transform: translateY(1px) scale(0.98);
+            box-shadow: 0 6px 18px -10px rgba(120, 80, 40, 0.8);
+        }
+
+        /* 文章内容分析排版优化 */
+        .analysis-paragraph {
+            text-indent: 2em;
+        }
+        .analysis-paragraph + .analysis-paragraph {
+            margin-top: 0.35rem;
+        }
+        .analysis-paragraph::first-letter {
+            font-weight: 600;
+        }
+
+        /* AI 小扇子浮窗：固定大小+居中+内滚动 */
+        .mini-dialog-wrapper {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .mini-dialog-card {
+            width: 88vw;
+            max-width: 320px;
+            max-height: 60vh;
+            pointer-events: auto;
+        }
+        .mini-dialog-body {
+            max-height: 40vh;
+            overflow-y: auto;
+        }
+        .mini-section-title {
+            letter-spacing: 0.25em;
+        }
+
+        /* 申论页文字增强：整体提亮加粗，标题花体感更强 */
+        .plan-page {
+            color: rgba(59, 42, 33, 0.96);
+            font-weight: 500;
+        }
+        .plan-page .plan-title {
+            font-family: var(--font-serif);
+            font-weight: 650;
+            letter-spacing: 0.35em;
+            color: #e0a14a;
+            text-shadow: 0 0 6px rgba(255, 204, 128, 0.65);
+        }
+        .plan-page .glass-panel,
+        .plan-page .glass-panel * {
+            color: rgba(59, 42, 33, 0.98) !important;
+            font-weight: 500;
+        }
+        .plan-page .glass-panel .analysis-paragraph::first-letter {
+            font-weight: 700;
+        }
+        /* 申论页顶部副标题与按钮提亮 */
+        .plan-page .plan-subtitle {
+            color: rgba(80, 54, 32, 0.9) !important;
+            font-weight: 500;
+        }
+        .plan-page .plan-action-btn {
+            border-color: rgba(217, 141, 64, 0.85) !important;
+            background: linear-gradient(90deg, #fbe2b6, #f3b066);
+            color: #3b2418 !important;
+            font-weight: 650;
+            box-shadow: 0 8px 20px -10px rgba(140, 90, 40, 0.85);
+        }
+        .plan-page .plan-action-btn:hover {
+            filter: brightness(1.03);
+        }
+        .plan-page .plan-action-btn:disabled {
+            opacity: 0.5;
+            box-shadow: none;
+        }
+        /* 行测页副标题提亮 */
+        .library-subtitle {
+            color: rgba(80, 54, 32, 0.9) !important;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+<div id="app" class="relative w-full h-screen overflow-hidden flex flex-col">
+    <!-- 背景层 -->
+    <div class="absolute inset-0 z-0 bg-ink-base"></div>
+    <div class="absolute top-[-20%] left-[-10%] w-[80vw] h-[80vw] bg-[#4b2b1d] rounded-full mix-blend-screen blur-[150px] opacity-24 animate-pulse" style="animation-duration:12s;"></div>
+    <div class="absolute bottom-[-20%] right-[-10%] w-[90vw] h-[90vw] bg-[#2f1b14] rounded-full mix-blend-screen blur-[120px] opacity-32"></div>
+    <div class="absolute inset-0 z-0 ink-texture opacity-40 mix-blend-overlay"></div>
+
+    <!-- 主内容区 -->
+    <main class="flex-1 overflow-y-auto overflow-x-hidden jade-scroll relative z-10 pb-28" ref="mainScroll">
+        <!-- 顶部栏 -->
+        <header class="sticky top-0 z-50 px-6 py-4 flex justify-between items-center transition-all duration-500"
+                :class="isScrolled ? 'glass-panel border-b border-white/5' : 'bg-transparent'">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg border border-white/15 flex items-center justify-center bg-gradient-to-br from-white/10 to-transparent backdrop-blur-md shadow-inner">
+                    <span class="font-serif-sc font-bold text-lg text-tianqing/90" style="transform:translateY(-1px)">砚</span>
+                </div>
+                <div class="flex flex-col justify-center h-9">
+                    <h1 class="text-base font-serif-sc font-medium text-white/90 tracking-[0.18em] leading-none mb-1">砚境</h1>
+                    <span class="text-[10px] text-white/30 font-sans tracking-[0.25em]">研心 · 习文</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full border border-white/30 bg-white/60 backdrop-blur-sm">
+                    <span class="w-1.5 h-1.5 rounded-full bg-tianqing animate-pulse"></span>
+                    <span class="text-[10px] text-white/60 font-serif-sc">惊蛰 · 候雁北</span>
+                </div>
+                <button class="text-white/50 hover:text-white/90 transition-colors relative" aria-label="提醒">
+                    <i class="ph ph-bell-simple text-xl"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- 视图切换 -->
+        <transition name="fade" mode="out-in">
+            <!-- 首页：识文 -->
+            <div v-if="currentTab === 'home'" key="home" class="px-6 pt-2 space-y-8">
+                <section class="relative mt-1 pb-6">
+                    <div class="flex justify-between items-end mb-3 px-1">
+                        <div class="flex flex-col">
+                            <span class="font-serif-sc text-tianqing/60 text-[10px] tracking-[0.32em] mb-1">今日 · 亦如寄</span>
+                            <h2 class="font-serif-sc hero-title text-[22px] font-serif-sc leading-tight">山雨欲来<span class="mx-2 opacity-60">·</span>风满楼</h2>
+                        </div>
+                        <span class="writing-vertical h-8 text-[10px] text-white/25 font-serif-sc tracking-[0.32em] leading-loose">乙巳年二月</span>
+                    </div>
+
+                    <!-- 精巧分析卡片：链接 / 正文 · AI 研墨 -->
+                    <div class="relative w-full max-w-md mx-auto rounded-xl glass-panel border border-white/10 px-3 py-3 shadow-2xl overflow-hidden card-hover-effect">
+                        <div class="absolute inset-0 opacity-40 mix-blend-soft-light ink-texture"></div>
+                        <div class="absolute -top-10 -right-10 w-32 h-32 bg-gradient-to-br from-tianqing/25 to-transparent blur-3xl opacity-60"></div>
+                        <div class="relative space-y-3">
+                            <!-- 顶部输入行 -->
+                            <div class="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    class="w-7 h-7 rounded-full border border-white/15 flex items-center justify-center text-[11px] font-serif-sc text-white/80 bg-white/5 active:scale-95 transition"
+                                    @click="openExpansionConfig"
+                                    :title="analysisResult ? '对当前文章做拓展分析' : '请先完成一次分析'">
+                                    砚
+                                </button>
+                                <div class="flex-1 relative">
+                                    <input
+                                        v-model="articleInput"
+                                        type="text"
+                                        spellcheck="false"
+                                        class="w-full bg-white/0 text-[11px] text-white/85 placeholder:text-white/25 border border-white/15 rounded-md px-2.5 py-1.5 focus:outline-none focus:border-tianqing/70 focus:ring-1 focus:ring-tianqing/40 transition-colors duration-200"
+                                        placeholder="贴入文章链接或一小段正文" />
+                                </div>
+                                <button
+                                    @click="analyzeArticle($event)"
+                                    class="relative px-3 py-1 rounded-md border border-white/20 text-[11px] font-serif-sc tracking-[0.2em] text-white/80 bg-white/5 hover:bg-white/10 active:scale-[0.97] transition-all duration-200 overflow-hidden">
+                                    <span v-if="!analysisLoading">研墨</span>
+                                    <span v-else class="flex items-center gap-1">
+                                        <span class="w-2 h-2 rounded-full bg-tianqing animate-pulse"></span>
+                                        研读中
+                                    </span>
+                                </button>
+                            </div>
+
+                            <!-- 折叠：手动输入 / 文件 -->
+                            <div class="mt-1">
+                                <button type="button" @click="toggleExtraInput" class="w-full flex items-center justify-center">
+                                    <div class="w-5 h-5 rounded-full border border-white/15 flex items-center justify-center bg-white/5 text-white/50 hover:text-white/80 transition-transform duration-300"
+                                         :class="extraInputExpanded ? 'rotate-180' : ''">
+                                        <i class="ph ph-caret-down text-[10px]"></i>
+                                    </div>
+                                </button>
+                                <transition name="fade">
+                                    <div v-if="extraInputExpanded" class="mt-2 border border-white/10 rounded-lg bg-white/5/40 px-2.5 py-2 space-y-2">
+                                        <textarea
+                                            v-model="manualInput"
+                                            rows="3"
+                                            spellcheck="false"
+                                            class="w-full bg-transparent border border-white/10 rounded-md px-2 py-1.5 text-[10px] text-white/80 focus:outline-none focus:border-tianqing/70 focus:ring-1 focus:ring-tianqing/40 resize-none"></textarea>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <input type="file" ref="fileInput" class="hidden" @change="handleFile" accept=".txt,.md,.text" />
+                                            <button type="button" @click="triggerFile" class="w-7 h-7 rounded-full border border-white/15 bg-white/5 flex items-center justify-center text-white/70 hover:bg-white/10 active:scale-95 transition">
+                                                <span class="relative block w-3.5 h-3.5 border border-white/50 bg-gradient-to-br from-tianqing/40 to-transparent" style="clip-path:polygon(0 100%,50% 0,100% 100%)"></span>
+                                            </button>
+                                            <div class="flex-1 h-4 rounded-full border border-dashed border-white/10 bg-white/5 overflow-hidden">
+                                                <div v-if="uploadedFileName" class="w-full h-full bg-gradient-to-r from-white/10 to-transparent"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </transition>
+                            </div>
+
+                            <!-- 错误提示 -->
+                            <p v-if="analysisError" class="text-[10px] text-red-300/85 leading-relaxed ml-9">{{ analysisError }}</p>
+
+                            <!-- 分析结果：整合三分区块 -->
+                            <div v-if="analysisResult" class="mt-1 border border-white/8 rounded-md px-2.5 py-2 bg-white/2 text-[11px] leading-relaxed space-y-1.5">
+                                <div class="flex items-center mb-0.5">
+                                    <span class="font-serif-sc tracking-[0.28em] text-white/70 text-[11px]">研读总览</span>
+                                </div>
+                                <!-- 关键词区块 -->
+                                <div class="pt-0.5">
+                                    <div class="text-[10px] text-white/55 mb-0.5 tracking-[0.24em]">关键词</div>
+                                    <div class="flex flex-wrap gap-1.5 mt-0.5">
+                                        <button
+                                            v-for="(kw, idx) in analysisResult.keywords"
+                                            :key="idx"
+                                            type="button"
+                                            @click="openAiMini(kw, $event)"
+                                            class="px-1.5 py-0.5 rounded-full border border-white/12 bg-gradient-to-r from-white/15 to-white/0 text-[10px] text-white/85 hover:border-tianqing/60 hover:text-gold transition-colors">
+                                            <span class="underline decoration-dotted decoration-white/40 underline-offset-2">{{ kw }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <!-- 主体内容区块 -->
+                                <div class="pt-1 border-t border-white/8 mt-1">
+                                    <div class="text-[10px] text-white/55 mb-0.5 tracking-[0.24em]">主体</div>
+                                    <div class="mt-0.5 text-white/80 text-[11px] text-justify leading-relaxed space-y-1">
+                                        <p
+                                            v-for="(para, idx) in summaryParagraphs"
+                                            :key="'s-' + idx"
+                                            class="analysis-paragraph">
+                                            {{ para }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <!-- 文章内容区块 -->
+                                <div class="pt-1 border-t border-white/8 mt-1">
+                                    <div class="text-[10px] text-white/55 mb-0.5 tracking-[0.24em]">细读</div>
+                                    <div class="mt-0.5 text-white/80 text-[11px] text-justify leading-relaxed space-y-1">
+                                        <p
+                                            v-for="(para, idx) in deepParagraphs"
+                                            :key="'d-' + idx"
+                                            class="analysis-paragraph">
+                                            {{ para }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 行测 · 藏经阁 / 行测模式入口 -->
+            <div v-else-if="currentTab === 'library'" key="library" class="px-6 pt-16 pb-6 h-full flex flex-col items-center">
+                <h2 class="font-serif-sc hero-title text-[20px] mb-1">行测<span class="mx-1 opacity-70">·</span>藏经阁</h2>
+                <p class="library-subtitle text-[11px] font-serif-sc tracking-[0.2em] mb-4">万卷古今消永昼</p>
+                <button
+                    type="button"
+                    class="hc-main-button"
+                    @click="openHcConfig">
+                    行测演练
+                </button>
+
+                <!-- 行测题目直接在第二页展示 -->
+                <div v-if="hcGenerating" class="mt-4 text-[10px] text-white/60 font-serif-sc">组卷中，请稍候…</div>
+                <div v-else-if="hcQuestions.length" class="mt-5 w-full max-w-md mx-auto glass-panel border border-white/12 rounded-xl px-3 py-3 space-y-2 flex-1">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[9px] text-white/60">计时：{{ hcTimerDisplay }}</span>
+                            <span class="font-serif-sc text-white/70 tracking-[0.22em]">行测演练</span>
+                        </div>
+                        <div v-if="hcScoreSummary" class="text-[9px] text-white/70">
+                            得分：{{ hcScoreSummary.correct }} / {{ hcScoreSummary.total }}
+                        </div>
+                    </div>
+                    <div class="max-h-[65vh] pr-1 space-y-2 jade-scroll overflow-y-auto text-white/85">
+                        <div
+                            v-for="(q, qIndex) in hcQuestions"
+                            :key="q.id || qIndex"
+                            class="border border-white/15 rounded-md px-2 py-1.5 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-serif-sc text-[10px] text-white/75">第 {{ qIndex + 1 }} 题</span>
+                                    <span class="text-[9px] text-white/50" v-if="q.type">{{ q.type }}</span>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button
+                                        type="button"
+                                        class="w-5 h-5 rounded-full border border-tianqing/80 bg-gradient-to-br from-[#f6c27a] to-[#e78b3c] flex items-center justify-center text-[9px] text-[var(--color-songyan)] shadow-sm hover:shadow-md hover:scale-105 active:scale-95 transition"
+                                        @click="openHcAiExplain(q)"
+                                        title="AI 一键精析">
+                                        <i class="ph ph-lightning-bold text-[10px]"></i>
+                                    </button>
+                                    <span v-if="hcScoreSummary" class="text-[10px]" :class="q.userCorrect ? 'text-emerald-600' : 'text-red-500'">
+                                        {{ q.userCorrect ? '√' : '×' }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="text-[10px] text-white/85 leading-relaxed">
+                                {{ q.stem }}
+                            </div>
+                            <div class="space-y-0.5 mt-0.5">
+                                <button
+                                    v-for="(opt, oIdx) in q.options"
+                                    :key="oIdx"
+                                    type="button"
+                                    class="w-full text-left px-2 py-1 rounded-md border text-[10px]"
+                                    :class="hcAnswers[q.id] === oIdx ? 'border-tianqing/80 bg-white/20' : 'border-white/20 bg-white/5'"
+                                    @click="selectHcOption(q, oIdx)">
+                                    {{ opt }}
+                                </button>
+                            </div>
+                            <div class="flex items-center justify-between mt-0.5">
+                                <button
+                                    type="button"
+                                    class="flex items-center gap-1 text-[9px] text-white/60 hover:text-white/85"
+                                    @click="q.showAnalysis = !q.showAnalysis">
+                                    <i class="ph ph-lightning text-[11px]"></i>
+                                    <span>AI 解析</span>
+                                </button>
+                                <span v-if="hcScoreSummary" class="text-[9px] text-white/60">
+                                    正确答案：{{ q.answer || '-' }}
+                                </span>
+                            </div>
+                            <div v-if="q.showAnalysis && q.analysis" class="mt-1 border-t border-white/10 pt-1">
+                                <p class="analysis-paragraph text-[10px] whitespace-pre-line">{{ q.analysis }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-1 pt-1 border-t border-white/10 flex justify-end gap-2">
+                        <button
+                            type="button"
+                            class="px-3 py-0.5 rounded-full border border-white/20 bg-white/5 text-[9px] text-white/80 hover:bg-white/10"
+                            @click="submitHcExam"
+                            :disabled="!hcQuestions.length || hcGenerating">
+                            交卷评分
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 申论 · 模式 -->
+            <div v-else-if="currentTab === 'plan'" key="plan" class="plan-page px-6 pt-4 pb-24 h-full flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex flex-col">
+                        <h2 class="plan-title font-serif-sc text-base tracking-[0.3em] mb-1">申论 · 试园</h2>
+                        <p class="plan-subtitle text-[10px] font-serif-sc tracking-[0.2em]">以文入题 · 以题观世</p>
+                    </div>
+                    <button
+                        type="button"
+                        class="plan-action-btn px-3 py-1 rounded-full border text-[10px] font-serif-sc tracking-[0.28em] disabled:opacity-40 disabled:cursor-not-allowed"
+                        @click="openSlConfig"
+                        :disabled="!analysisResult">
+                        申有所论
+                    </button>
+                </div>
+                <p v-if="!analysisResult" class="text-[10px] text-red-400/90 mb-2">须先在「识文」完成一次文章分析，方可据材设题。</p>
+
+                <div v-if="slGenerating" class="mt-2 text-[10px] text-white/60 font-serif-sc">命题中，请稍候…</div>
+
+                <div
+                    v-if="slQuestions.length"
+                    class="mt-3 w-full max-w-md mx-auto glass-panel border border-white/12 rounded-xl px-3 py-3 flex-1 relative"
+                    :class="slPaperFullscreen ? 'fixed inset-x-3 top-16 bottom-24 z-40 max-w-none' : ''">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="font-serif-sc text-[10px] text-white/75 tracking-[0.22em]">申论命题</span>
+                            <span class="text-[9px] text-white/55">难度：{{ slDifficulty === 1 ? '平易' : (slDifficulty === 2 ? '中等' : '较难') }}</span>
+                            <span class="text-[9px] text-white/55">偏离度：{{ slDeviation }}</span>
+                        </div>
+                        <button
+                            type="button"
+                            class="text-[9px] text-white/60 hover:text-white/90 px-2 py-0.5 rounded-full border border-white/20 bg-white/5"
+                            @click="slPaperFullscreen = !slPaperFullscreen">
+                            {{ slPaperFullscreen ? '收起' : '全屏' }}
+                        </button>
+                    </div>
+                    <div class="max-h-[65vh] pr-1 space-y-2 jade-scroll overflow-y-auto mt-1">
+                        <div
+                            v-for="(q, qIndex) in slQuestions"
+                            :key="q.id || qIndex"
+                            class="glass-panel border border-white/12 rounded-lg px-3 py-2 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-serif-sc text-[10px] text-white/75">第 {{ qIndex + 1 }} 题</span>
+                                    <span class="text-[9px] text-white/55" v-if="q.category">{{ q.category }}</span>
+                                    <span class="text-[9px] text-white/45" v-if="q.wordLimit">（{{ q.wordLimit }}）</span>
+                                </div>
+                            </div>
+                            <div class="mt-0.5 text-[10px] text-white/85 leading-relaxed whitespace-pre-line">
+                                {{ q.stem }}
+                            </div>
+                            <div v-if="q.requirements" class="mt-0.5 text-[9px] text-white/70 leading-relaxed whitespace-pre-line">
+                                {{ q.requirements }}
+                            </div>
+                            <div class="mt-1">
+                                <button
+                                    type="button"
+                                    class="px-2 py-0.5 rounded-full border border-white/20 bg-white/5 text-[9px] text-white/80 hover:bg-white/10 flex items-center gap-1"
+                                    @click="q.showAnswerArea = !q.showAnswerArea">
+                                    <i class="ph ph-quill text-[11px]"></i>
+                                    <span>{{ q.showAnswerArea ? '收起作答' : '展开作答' }}</span>
+                                </button>
+                            </div>
+                            <div v-if="q.showAnswerArea" class="mt-1 border border-white/20 rounded-md bg-white/5 px-2 py-2 space-y-1">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-[9px] text-white/65">
+                                        我的作答
+                                        <span v-if="q.userAnswer && q.userAnswer.trim()" class="ml-1 text-[9px] text-white/70">
+                                            （字数：{{ calcChars(q.userAnswer) }}）
+                                        </span>
+                                    </span>
+                                    <div class="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            class="px-2 py-0.5 rounded-full border border-white/25 bg-white/10 text-[9px] text-white/80 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                                            @click="runSlAiAnswer(q)"
+                                            :disabled="q.aiAnswerLoading">
+                                            <i class="ph ph-magic-wand text-[11px]"></i>
+                                            <span v-if="!q.aiAnswerLoading">AI 作答</span>
+                                            <span v-else>生成中…</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="px-2 py-0.5 rounded-full border border-white/25 bg-white/10 text-[9px] text-white/80 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                                            @click="runSlAiScore(q)"
+                                            :disabled="q.aiScoringLoading">
+                                            <i class="ph ph-clipboard-check text-[11px]"></i>
+                                            <span v-if="!q.aiScoringLoading">AI 判分</span>
+                                            <span v-else>判分中…</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="px-2 py-0.5 rounded-full border border-white/25 bg-white/10 text-[9px] text-white/80 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                                            @click="runSlAiScoreAi(q)"
+                                            :disabled="q.aiScoringLoading || !q.aiAnswer || !q.aiAnswer.trim()">
+                                            <i class="ph ph-clipboard-text text-[11px]"></i>
+                                            <span>判 AI 作答</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="h-32 max-h-40 rounded-md border border-white/15 bg-white/5 overflow-y-auto jade-scroll mb-1">
+                                    <textarea
+                                        v-model="q.userAnswer"
+                                        class="w-full h-full bg-transparent text-[10px] text-white/85 px-1.5 py-1 resize-none focus:outline-none"></textarea>
+                                </div>
+                                <div v-if="q.aiAnswer" class="mt-1 pt-1 border-t border-white/15">
+                                    <div class="flex items-center justify-between mb-0.5">
+                                        <div class="text-[9px] text-white/60 tracking-[0.22em]">AI 参考作答</div>
+                                        <div v-if="q.aiAnswer && q.aiAnswer.trim()" class="text-[9px] text-white/60">
+                                            字数：{{ calcChars(q.aiAnswer) }}
+                                        </div>
+                                    </div>
+                                    <div class="space-y-0.5 text-[10px] text-white/85 leading-relaxed">
+                                        <p
+                                            v-for="(para, pidx) in (q.aiAnswer.split(/\n+/).filter(Boolean))"
+                                            :key="'sl-a-' + q.id + '-' + pidx"
+                                            class="analysis-paragraph whitespace-pre-line">
+                                            {{ para }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div v-if="q.aiScore" class="mt-1 pt-1 border-t border-white/15 space-y-0.5">
+                                    <div class="text-[9px] text-white/60 mb-0.5 tracking-[0.22em]">AI 判分</div>
+                                    <div class="text-[10px] text-white/85">总分：{{ q.aiScore.overall_score }}（{{ q.aiScore.level }}）</div>
+                                    <div class="space-y-0.5">
+                                        <div
+                                            v-for="(dim, didx) in (q.aiScore.dimensions || [])"
+                                            :key="'sl-s-' + q.id + '-' + didx">
+                                            <div class="text-[9px] font-semibold text-white/80">{{ dim.name }}：{{ dim.score }} 分</div>
+                                            <p class="analysis-paragraph text-[10px] whitespace-pre-line">{{ dim.comment }}</p>
+                                        </div>
+                                    </div>
+                                    <div v-if="q.aiScore.summary" class="mt-0.5">
+                                        <div class="text-[9px] font-semibold text-white/80">整体评价</div>
+                                        <p class="analysis-paragraph text-[10px] whitespace-pre-line">{{ q.aiScore.summary }}</p>
+                                    </div>
+                                    <div v-if="q.aiScore.advice" class="mt-0.5">
+                                        <div class="text-[9px] font-semibold text-white/80">改进建议</div>
+                                        <p class="analysis-paragraph text-[10px] whitespace-pre-line">{{ q.aiScore.advice }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-else-if="!slGenerating" class="flex-1 flex items-center justify-center text-center text-[10px] font-serif-sc text-[rgba(80,54,32,0.9)]">
+                    轻点「申有所论」，即可据当前材料命制一套高水准申论题。
+                </div>
+            </div>
+
+            <!-- 历史 · 研读留痕 -->
+            <div v-else-if="currentTab === 'community'" key="history" class="px-6 pt-4 pb-24 h-full flex flex-col">
+                <div class="mb-3 flex items-end justify-between">
+                    <div>
+                        <h2 class="font-serif-sc text-base text-white/80 tracking-[0.3em] mb-1">研读 · 历史</h2>
+                        <p class="text-[10px] text-white/40 font-serif-sc tracking-[0.2em]">墨痕不灭，思路可循</p>
+                    </div>
+                </div>
+
+                <div v-if="!historyList.length" class="flex-1 flex flex-col items-center justify-center text-center">
+                    <div class="w-14 h-14 rounded-full border border-white/15 flex items-center justify-center mb-3 bg-white/5">
+                        <i class="ph ph-clock-counter-clockwise text-xl text-white/35"></i>
+                    </div>
+                    <p class="font-serif-sc text-white/45 text-[11px] tracking-[0.3em] mb-1">尚无研读留痕</p>
+                    <p class="text-[10px] text-white/30">在首页完成一次分析，足迹自会铭刻于此。</p>
+                </div>
+
+                <div v-else class="flex-1 jade-scroll overflow-y-auto pr-1 space-y-2">
+                    <div
+                        v-for="item in historyList"
+                        :key="item.id"
+                        class="glass-panel border border-white/12 rounded-lg px-3 py-2 flex items-center gap-2">
+                        <div class="flex-1 min-w-0" @click="openHistoryDetail(item)">
+                            <div class="flex items-center gap-2 mb-0.5">
+                                <span class="text-[10px] text-white/60 font-serif-sc tracking-[0.18em]">{{ formatDate(item.createdAt) }}</span>
+                                <span v-if="item.isUrl" class="text-[9px] text-white/40 truncate max-w-[7rem]">{{ item.link }}</span>
+                                <span v-else class="text-[9px] text-white/40">手录片段</span>
+                            </div>
+                            <div class="text-[11px] text-white/85 truncate">
+                                {{ item.summary || (item.deep_analysis && (item.deep_analysis.slice(0, 40) + '…')) || '无摘要' }}
+                            </div>
+                            <div class="mt-0.5 flex flex-wrap gap-1">
+                                <span
+                                    v-for="(k, kidx) in (item.keywords || []).slice(0, 3)"
+                                    :key="kidx"
+                                    class="px-1 py-0.5 rounded-full border border-white/20 text-[9px] text-white/70">
+                                    {{ k }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end gap-1">
+                            <button
+                                type="button"
+                                class="w-7 h-7 rounded-full border border-white/20 text-[10px] text-white/70 hover:bg-white/10"
+                                @click.stop="openHistoryDetail(item)">
+                                阅
+                            </button>
+                            <button
+                                type="button"
+                                class="w-6 h-6 rounded-full border border-white/20 text-[9px] text-white/65 hover:bg-white/10"
+                                @click.stop="openExpansionFromHistory(item)">
+                                拓
+                            </button>
+                            <button
+                                type="button"
+                                class="w-6 h-6 rounded-full border border-white/20 text-[9px] text-white/50 hover:text-red-500 hover:border-red-300"
+                                @click.stop="deleteHistory(item.id)">
+                                删
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 日举 占位 -->
+            <div v-else key="other" class="px-6 pt-20 h-full flex flex-col items-center justify-center">
+                <div class="w-12 h-12 border border-white/10 rotate-45 mb-6 flex items-center justify-center">
+                    <div class="w-8 h-8 border border-white/10 -rotate-45 bg-white/5"></div>
+                </div>
+                <p class="font-serif-sc text-white/30 text-[11px] tracking-[0.4em]">修葺中 · 敬请期待</p>
+            </div>
+        </transition>
+    </main>
+
+    <!-- AI 小扇子浮标与浮窗 -->
+    <div v-if="aiMiniVisible" class="pointer-events-none absolute inset-0 z-40">
+        <!-- 小扇子圆形按钮：点击后展开卡片并自动发起分析 -->
+        <button
+            type="button"
+            class="pointer-events-auto absolute w-9 h-9 rounded-full border border-tianqing/70 bg-gradient-to-br from-[#fde7c1] to-[#f3a75a] shadow-lg flex items-center justify-center text-[var(--color-songyan)] hover:scale-105 transition-transform duration-200"
+            :style="{ left: aiMiniX + 'px', top: aiMiniY + 'px' }"
+            @click.stop="toggleMiniDialog">
+            <span class="relative block w-5 h-5 bg-gradient-to-b from-[#fff7e8] to-[#f1b76a] shadow-sm" style="clip-path:polygon(0 100%,50% 0,100% 100%); border-radius: 0.75rem 0.75rem 0.25rem 0.25rem;"></span>
+        </button>
+    </div>
+
+    <!-- 居中固定大小的 AI 微研浮窗 -->
+    <transition name="fade">
+        <div v-if="aiMiniCardVisible" class="mini-dialog-wrapper">
+            <div class="mini-dialog-card glass-panel rounded-xl border border-white/15 px-3 py-2 text-[10px] leading-relaxed relative">
+                <button
+                    type="button"
+                    class="absolute right-2 top-1.5 text-white/40 hover:text-white/80 text-xs"
+                    @click.stop="closeAiMini">×</button>
+                <div class="flex items-center gap-2 mb-1.5">
+                    <span class="font-serif-sc text-white/70 mini-section-title">微研</span>
+                    <span class="text-[9px] text-white/40 truncate max-w-[9rem]" v-if="aiMiniTopic">{{ aiMiniTopic }}</span>
+                </div>
+                <div class="mini-dialog-body pr-1 space-y-1.5 text-white/85">
+                    <p v-if="aiMiniLoading" class="text-white/60 text-[9px]">墨意铺开中……</p>
+                    <p
+                        v-if="!aiMiniLoading && !aiMiniAnalysis.concept && !aiMiniAnalysis.related && !aiMiniAnalysis.extend && !aiMiniAnalysis.in_text"
+                        class="text-white/40 text-[9px]">
+                        轻点词语，小扇子为你略作分解。
+                    </p>
+
+                    <template v-if="!aiMiniLoading && (aiMiniAnalysis.concept || aiMiniAnalysis.related || aiMiniAnalysis.extend || aiMiniAnalysis.in_text)">
+                        <div>
+                            <div class="text-white/60 text-[9px] mini-section-title mb-0.5">概念</div>
+                            <p class="analysis-paragraph text-[10px]" v-text="aiMiniAnalysis.concept || '——'"></p>
+                        </div>
+                        <div>
+                            <div class="text-white/60 text-[9px] mini-section-title mb-0.5">相关</div>
+                            <p class="analysis-paragraph text-[10px]" v-text="aiMiniAnalysis.related || '——'"></p>
+                        </div>
+                        <div>
+                            <div class="text-white/60 text-[9px] mini-section-title mb-0.5">拓展</div>
+                            <p class="analysis-paragraph text-[10px]" v-text="aiMiniAnalysis.extend || '——'"></p>
+                        </div>
+                        <div>
+                            <div class="text-white/60 text-[9px] mini-section-title mb-0.5">源文</div>
+                            <p class="analysis-paragraph text-[10px]" v-text="aiMiniAnalysis.in_text || '——'"></p>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 历史详情浮窗 -->
+    <transition name="fade">
+        <div v-if="historyDetailVisible" class="mini-dialog-wrapper">
+            <div class="mini-dialog-card glass-panel rounded-xl border border-white/15 px-3 py-2 text-[10px] leading-relaxed relative">
+                <button
+                    type="button"
+                    class="absolute right-2 top-1.5 text-white/40 hover:text-white/80 text-xs"
+                    @click.stop="closeHistoryDetailModal">×</button>
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex flex-col">
+                        <span class="font-serif-sc text-white/70 tracking-[0.26em]">研读回溯</span>
+                        <span class="text-[9px] text-white/45 mt-0.5" v-if="historyDetailItem">{{ formatDate(historyDetailItem.createdAt) }}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            class="w-6 h-6 rounded-full border border-white/25 text-[9px] text-white/70 hover:bg-white/10 flex items-center justify-center"
+                            @click.stop="restoreFromHistory('home')"
+                            title="回溯到识文">
+                            回
+                        </button>
+                        <button
+                            type="button"
+                            class="w-6 h-6 rounded-full border border-white/25 text-[9px] text-white/70 hover:bg-white/10 flex items-center justify-center"
+                            @click.stop="restoreFromHistory('hc')"
+                            title="以此文行测出题">
+                            行
+                        </button>
+                        <button
+                            type="button"
+                            class="w-6 h-6 rounded-full border border-white/25 text-[9px] text-white/70 hover:bg-white/10 flex items-center justify-center"
+                            @click.stop="restoreFromHistory('sl')"
+                            title="以此文申论出题">
+                            申
+                        </button>
+                        <button
+                            type="button"
+                            class="px-2 py-0.5 rounded-full border border-white/25 text-[9px] text-white/70 hover:bg-white/10"
+                            @click.stop="copyHistoryDetail">
+                            复制
+                        </button>
+                    </div>
+                </div>
+                <div class="mini-dialog-body pr-1 space-y-1 text-white/85" v-if="historyDetailItem">
+                    <div v-if="historyDetailItem.isUrl" class="text-[9px] text-white/50 break-all mb-1">
+                        来源：{{ historyDetailItem.link }}
+                    </div>
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">关键词</div>
+                        <div class="flex flex-wrap gap-1.5 mt-0.5">
+                            <span
+                                v-for="(k, idx) in historyDetailItem.keywords || []"
+                                :key="idx"
+                                class="px-1.5 py-0.5 rounded-full border border-white/18 text-[9px] text-white/80 bg-white/5">
+                                {{ k }}
+                            </span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">主体</div>
+                        <p class="analysis-paragraph text-[10px] whitespace-pre-line">{{ historyDetailItem.summary }}</p>
+                    </div>
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">细读</div>
+                        <p class="analysis-paragraph text-[10px] whitespace-pre-line">{{ historyDetailItem.deep_analysis }}</p>
+                    </div>
+                    <div v-if="historyDetailItem.expansions && historyDetailItem.expansions.length">
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em] mt-1">拓展</div>
+                        <div class="space-y-1">
+                            <button
+                                v-for="(exp, eidx) in historyDetailItem.expansions"
+                                :key="eidx"
+                                type="button"
+                                class="w-full text-left px-2 py-1 rounded-md border border-white/18 bg-white/5 hover:bg-white/10 text-[9px] flex items-center justify-between gap-2"
+                                @click.stop="openExpansionDetail(exp, historyDetailItem)">
+                                <span class="truncate">{{ exp.modeLabel }} · 偏离度 {{ exp.deviation }}</span>
+                                <span class="shrink-0 text-white/45">{{ formatDate(exp.createdAt) }}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 拓展分析配置弹窗 -->
+    <transition name="fade">
+        <div v-if="expansionConfigVisible" class="mini-dialog-wrapper">
+            <div class="mini-dialog-card glass-panel rounded-xl border border-white/15 px-3 py-2 text-[10px] leading-relaxed relative">
+                <button
+                    type="button"
+                    class="absolute right-2 top-1.5 text-white/40 hover:text-white/80 text-xs"
+                    @click.stop="closeExpansionConfig">×</button>
+                <div class="mb-1.5 flex items-center justify-between">
+                    <span class="font-serif-sc text-white/70 tracking-[0.26em]">拓展设置</span>
+                </div>
+                <div class="space-y-2 text-white/80">
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">篇幅</div>
+                        <div class="flex gap-1.5">
+                            <button
+                                v-for="opt in expansionLengthOptions"
+                                :key="opt.value"
+                                type="button"
+                                class="flex-1 px-2 py-1 rounded-md border text-[9px]"
+                                :class="expansionLength === opt.value ? 'border-tianqing/70 bg-white/20' : 'border-white/15 bg-white/5'"
+                                @click="expansionLength = opt.value">
+                                {{ opt.label }}
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">偏离度</div>
+                        <div class="flex items-center gap-2">
+                            <input
+                                type="range"
+                                min="0"
+                                max="10"
+                                step="1"
+                                v-model.number="expansionDeviation"
+                                class="flex-1" />
+                            <span class="text-[9px] text-white/60 w-8 text-right">{{ expansionDeviation }}</span>
+                        </div>
+                    </div>
+                    <div class="pt-1 flex justify-end">
+                        <button
+                            type="button"
+                            class="px-3 py-1 rounded-full border border-white/20 bg-white/5 text-[9px] text-white/80 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                            :disabled="!analysisResult || expansionLoading"
+                            @click="runExpansion">
+                            <span v-if="!expansionLoading">开始拓展</span>
+                            <span v-else>织文中…</span>
+                        </button>
+                    </div>
+                    <p v-if="!analysisResult" class="text-[9px] text-red-400/80">需先完成一次文章分析方可拓展。</p>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 拓展结果浮窗 -->
+    <transition name="fade">
+        <div v-if="expansionResultVisible" class="mini-dialog-wrapper">
+            <div class="mini-dialog-card glass-panel rounded-xl border border-white/15 px-3 py-2 text-[10px] leading-relaxed relative">
+                <button
+                    type="button"
+                    class="absolute right-2 top-1.5 text-white/40 hover:text-white/80 text-xs"
+                    @click.stop="closeExpansionResult">×</button>
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex flex-col">
+                        <span class="font-serif-sc text-white/70 tracking-[0.26em]">拓展稿</span>
+                        <span class="text-[9px] text-white/45 mt-0.5" v-if="currentExpansionInfo">{{ currentExpansionInfo.modeLabel }} · 偏离度 {{ currentExpansionInfo.deviation }}</span>
+                    </div>
+                </div>
+                <div class="mini-dialog-body pr-1 space-y-1 text-white/85">
+                    <p v-if="expansionLoading" class="text-[9px] text-white/60">织文铺陈中，请稍候…</p>
+                    <template v-else>
+                        <p
+                            v-for="(para, idx) in expansionParagraphs"
+                            :key="idx"
+                            class="analysis-paragraph text-[10px] whitespace-pre-line">
+                            {{ para }}
+                        </p>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 申论模式配置弹窗 -->
+    <transition name="fade">
+        <div v-if="slConfigVisible" class="mini-dialog-wrapper">
+            <div class="mini-dialog-card glass-panel rounded-xl border border-white/15 px-3 py-2 text-[10px] leading-relaxed relative">
+                <button
+                    type="button"
+                    class="absolute right-2 top-1.5 text-white/40 hover:text-white/80 text-xs"
+                    @click.stop="closeSlConfig">×</button>
+                <div class="mb-1.5 flex items-center justify-between">
+                    <span class="font-serif-sc text-white/70 tracking-[0.26em]">申论模式</span>
+                </div>
+                <div class="space-y-2 text-white/80">
+                    <!-- 题型多选 -->
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">题型</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button
+                                v-for="opt in slTypeOptions"
+                                :key="opt.value"
+                                type="button"
+                                class="px-2 py-0.5 rounded-full border text-[9px]"
+                                :class="slSelectedTypes.includes(opt.value) ? 'border-tianqing/70 bg-white/20' : 'border-white/15 bg-white/5'"
+                                @click="toggleSlType(opt.value)">
+                                {{ opt.label }}
+                            </button>
+                        </div>
+                    </div>
+                    <!-- 难度 -->
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">难度</div>
+                        <div class="flex items-center gap-2">
+                            <input type="range" min="1" max="3" v-model.number="slDifficulty" class="flex-1" />
+                            <span class="w-10 text-right text-[9px] text-white/60">
+                                {{ slDifficulty === 1 ? '平易' : (slDifficulty === 2 ? '中等' : '较难') }}
+                            </span>
+                        </div>
+                    </div>
+                    <!-- 偏离度 -->
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">偏离度</div>
+                        <div class="flex items-center gap-2">
+                            <input type="range" min="0" max="10" v-model.number="slDeviation" class="flex-1" />
+                            <span class="w-8 text-right text-[9px] text-white/60">{{ slDeviation }}</span>
+                        </div>
+                    </div>
+                    <div class="pt-1 flex justify-end">
+                        <button
+                            type="button"
+                            class="px-3 py-1 rounded-full border border-white/20 bg-white/5 text-[9px] text-white/80 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                            :disabled="!analysisResult || !slSelectedTypes.length || slGenerating"
+                            @click="startSlGeneration">
+                            <span v-if="!slGenerating">AI 出题</span>
+                            <span v-else class="flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-tianqing animate-pulse"></span>
+                                命题中…
+                            </span>
+                        </button>
+                    </div>
+                    <p v-if="!analysisResult" class="text-[9px] text-red-400/80">需先完成一次文章分析方可据材设题。</p>
+                    <p v-else-if="!slSelectedTypes.length" class="text-[9px] text-amber-500/80">请至少选择一种题型。</p>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 行测模式配置弹窗 -->
+    <transition name="fade">
+        <div v-if="hcConfigVisible" class="mini-dialog-wrapper">
+            <div class="mini-dialog-card glass-panel rounded-xl border border-white/15 px-3 py-2 text-[10px] leading-relaxed relative">
+                <button
+                    type="button"
+                    class="absolute right-2 top-1.5 text-white/40 hover:text-white/80 text-xs"
+                    @click.stop="closeHcConfig">×</button>
+                <div class="mb-1.5 flex items-center justify-between">
+                    <span class="font-serif-sc text-white/70 tracking-[0.26em]">行测模式</span>
+                </div>
+                <div class="space-y-2 text-white/80">
+                    <!-- 题型多选 -->
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">题型</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button
+                                v-for="opt in hcTypeOptions"
+                                :key="opt.value"
+                                type="button"
+                                class="px-2 py-0.5 rounded-full border text-[9px]"
+                                :class="hcSelectedTypes.includes(opt.value) ? 'border-tianqing/70 bg-white/20' : 'border-white/15 bg-white/5'"
+                                @click="toggleHcType(opt.value)">
+                                {{ opt.label }}
+                            </button>
+                        </div>
+                    </div>
+                    <!-- 数量 -->
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">题量</div>
+                        <div class="flex items-center gap-2">
+                            <input type="range" min="1" max="130" v-model.number="hcQuestionCount" class="flex-1" />
+                            <span class="w-10 text-right text-[9px] text-white/60">{{ hcQuestionCount }}</span>
+                        </div>
+                    </div>
+                    <!-- 难度 -->
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">难度</div>
+                        <div class="flex items-center gap-2">
+                            <input type="range" min="1" max="3" v-model.number="hcDifficulty" class="flex-1" />
+                            <span class="w-10 text-right text-[9px] text-white/60">
+                                {{ hcDifficulty === 1 ? '平易' : (hcDifficulty === 2 ? '中等' : '较难') }}
+                            </span>
+                        </div>
+                    </div>
+                    <!-- 偏离度 -->
+                    <div>
+                        <div class="text-[9px] text-white/55 mb-0.5 tracking-[0.22em]">偏离度</div>
+                        <div class="flex items-center gap-2">
+                            <input type="range" min="0" max="10" v-model.number="hcDeviation" class="flex-1" />
+                            <span class="w-8 text-right text-[9px] text-white/60">{{ hcDeviation }}</span>
+                        </div>
+                    </div>
+                    <div class="pt-1 flex justify-end">
+                        <button
+                            type="button"
+                            class="px-3 py-1 rounded-full border border-white/20 bg-white/5 text-[9px] text-white/80 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                            :disabled="!analysisResult || !hcSelectedTypes.length || hcGenerating"
+                            @click="startHcGeneration">
+                            <span v-if="!hcGenerating">AI 出题</span>
+                            <span v-else class="flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-tianqing animate-pulse"></span>
+                                出题中…
+                            </span>
+                        </button>
+                    </div>
+                    <p v-if="!analysisResult" class="text-[9px] text-red-400/80">需先完成一次文章分析方可出题。</p>
+                    <p v-else-if="!hcSelectedTypes.length" class="text-[9px] text-amber-500/80">请至少选择一种题型。</p>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 行测题目 AI 精析弹窗 -->
+    <transition name="fade">
+        <div v-if="hcExplainVisible" class="mini-dialog-wrapper">
+            <div class="mini-dialog-card glass-panel rounded-xl border border-white/15 px-3 py-2 text-[10px] leading-relaxed relative">
+                <button
+                    type="button"
+                    class="absolute right-2 top-1.5 text-white/40 hover:text-white/80 text-xs"
+                    @click.stop="closeHcExplain">×</button>
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex flex-col">
+                        <span class="font-serif-sc text-white/70 tracking-[0.26em]">行测精析</span>
+                        <span class="text-[9px] text-white/45 mt-0.5 truncate max-w-[10rem]" v-if="hcExplainQuestion">{{ hcExplainQuestion.stem }}</span>
+                    </div>
+                </div>
+                <div class="mini-dialog-body pr-1 space-y-1.5 text-white/85">
+                    <p v-if="hcExplainLoading" class="text-[9px] text-white/60">解析生成中，请稍候…</p>
+                    <template v-else>
+                        <div>
+                            <div class="text-[9px] text-white/60 mini-section-title mb-0.5">正确逻辑</div>
+                            <div class="mt-0.5 space-y-0.5">
+                                <p
+                                    v-for="(para, idx) in hcExplainCorrectParagraphs"
+                                    :key="'c-' + idx"
+                                    class="analysis-paragraph text-[10px] whitespace-pre-line">
+                                    <span :class="idx === 0 ? 'font-semibold' : ''">{{ para }}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-white/60 mini-section-title mb-0.5">易错点分析</div>
+                            <div class="mt-0.5 space-y-0.5">
+                                <p
+                                    v-for="(para, idx) in hcExplainPitfallParagraphs"
+                                    :key="'p-' + idx"
+                                    class="analysis-paragraph text-[10px] whitespace-pre-line">
+                                    <span :class="idx === 0 ? 'font-semibold' : ''">{{ para }}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-white/60 mini-section-title mb-0.5">做题人为什么会错</div>
+                            <div class="mt-0.5 space-y-0.5">
+                                <p
+                                    v-for="(para, idx) in hcExplainWhyWrongParagraphs"
+                                    :key="'w-' + idx"
+                                    class="analysis-paragraph text-[10px] whitespace-pre-line">
+                                    <span :class="idx === 0 ? 'font-semibold' : ''">{{ para }}</span>
+                                </p>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+
+    <!-- 底部导航栏 -->
+    <nav class="h-[88px] w-full glass-panel border-t border-white/5 relative z-50 px-4 pb-6 pt-1.5">
+        <div class="h-full max-w-md mx-auto flex justify-between items-center relative">
+            <button
+                v-for="tab in tabs" :key="tab.id"
+                @click="switchTab(tab.id, $event)"
+                class="nav-item flex flex-col items-center justify-center w-16 h-full relative group cursor-pointer isolate"
+                :class="{ 'active': currentTab === tab.id }">
+                <div class="relative w-7 h-7 mb-1.5 transition-all duration-500 ease-out"
+                     :class="currentTab === tab.id ? '-translate-y-1.5' : 'opacity-55 hover:opacity-90'">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="square" stroke-linejoin="miter" class="w-full h-full nav-icon text-white">
+                        <path :d="tab.path" />
+                    </svg>
+                </div>
+                <span class="text-[10px] font-serif-sc tracking-[0.35em] transition-all duration-500 absolute bottom-1.5"
+                      :class="currentTab === tab.id ? 'text-gold opacity-100 translate-y-0' : 'text-white/30 opacity-0 translate-y-2'">
+                    {{ tab.name }}
+                </span>
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 bg-tianqing/12 rounded-full blur-md opacity-0 transition-all duration-500 z-[-1]"
+                     :class="currentTab === tab.id ? 'opacity-100 scale-100' : 'scale-50'"></div>
+            </button>
+        </div>
+    </nav>
+</div>
+
+<script>
+    const { createApp, ref, onMounted, computed } = Vue;
+
+    createApp({
+        setup() {
+            const currentTab = ref('home');
+            const isScrolled = ref(false);
+            const mainScroll = ref(null);
+
+
+            const articleInput = ref('');
+            const extraInputExpanded = ref(false);
+            const manualInput = ref('');
+            const fileInput = ref(null);
+            const fileContent = ref('');
+            const uploadedFileName = ref('');
+
+            const analysisLoading = ref(false);
+            const analysisError = ref('');
+            const analysisResult = ref(null);
+
+            const historyList = ref([]);
+            const historyDetailVisible = ref(false);
+            const historyDetailItem = ref(null);
+            const currentHistoryId = ref(null);
+
+            const lastContent = ref('');
+            const lastSourceInfo = ref('');
+
+            const aiMiniVisible = ref(false);
+            const aiMiniCardVisible = ref(false);
+            const aiMiniLoading = ref(false);
+            const aiMiniX = ref(0);
+            const aiMiniY = ref(0);
+            const aiMiniTopic = ref('');
+            const aiMiniAnalysis = ref({ concept: '', related: '', extend: '', in_text: '' });
+
+            // 拓展分析相关
+            const expansionConfigVisible = ref(false);
+            const expansionResultVisible = ref(false);
+            const expansionLoading = ref(false);
+            const expansionLength = ref('medium');
+            const expansionDeviation = ref(3);
+            const expansionText = ref('');
+            const currentExpansionInfo = ref(null);
+
+            // 行测模式相关
+            const hcConfigVisible = ref(false);
+            const hcQuestionsVisible = ref(false);
+            const hcGenerating = ref(false);
+            const hcQuestions = ref([]);
+            const hcSelectedTypes = ref([]);
+            const hcQuestionCount = ref(5);
+            const hcDifficulty = ref(2);
+            const hcDeviation = ref(3);
+            const hcAnswers = ref({});
+            const hcTimer = ref(0);
+            const hcTimerDisplay = ref('00:00');
+            const hcTimerId = ref(null);
+            const hcScoreSummary = ref(null);
+
+            // 行测题目 AI 精析相关
+            const hcExplainVisible = ref(false);
+            const hcExplainLoading = ref(false);
+            const hcExplainQuestion = ref(null);
+            const hcExplainContent = ref({ correct: '', pitfalls: '', why_wrong: '' });
+
+            // 申论模式相关
+            const slConfigVisible = ref(false);
+            const slGenerating = ref(false);
+            const slQuestions = ref([]);
+            const slSelectedTypes = ref([]);
+            const slDifficulty = ref(2);
+            const slDeviation = ref(3);
+            const slPaperFullscreen = ref(false);
+
+            const slTypeOptions = [
+                { value: 'summary', label: '概括题' },
+                { value: 'reason', label: '原因题' },
+                { value: 'inspire', label: '启示题' },
+                { value: 'counter', label: '对策题' },
+                { value: 'composite', label: '综合题' },
+                { value: 'applied', label: '应用文' },
+                { value: 'essay', label: '大作文' }
+            ];
+
+            const hcTypeOptions = [
+                { value: 'politics', label: '政治理论' },
+                { value: 'common', label: '常识考察' },
+                { value: 'verbal', label: '言语理解' },
+                { value: 'math', label: '数量关系' },
+                { value: 'logic-figure', label: '图形推理' },
+                { value: 'logic-define', label: '定义判断' },
+                { value: 'logic-analogy', label: '类比推理' },
+                { value: 'logic', label: '逻辑判断' },
+                { value: 'data', label: '资料分析' }
+            ];
+
+            const startHcTimer = () => {
+                hcTimer.value = 0;
+                hcTimerDisplay.value = '00:00';
+                if (hcTimerId.value) clearInterval(hcTimerId.value);
+                hcTimerId.value = setInterval(() => {
+                    hcTimer.value += 1;
+                    const m = String(Math.floor(hcTimer.value / 60)).padStart(2, '0');
+                    const s = String(hcTimer.value % 60).padStart(2, '0');
+                    hcTimerDisplay.value = `${m}:${s}`;
+                }, 1000);
+            };
+
+            const stopHcTimer = () => {
+                if (hcTimerId.value) {
+                    clearInterval(hcTimerId.value);
+                    hcTimerId.value = null;
+                }
+            };
+
+            const HISTORY_KEY = 'yanjing_history_v1';
+            const apiKey = 'sk-c0f66bb7aeff4b94810691214a1477fd';
+
+            const tabs = [
+                { id: 'home', name: '识文', path: 'M3 10h18M3 14h18 M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z' },
+                { id: 'library', name: '行测', path: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20' },
+                { id: 'plan', name: '申论', path: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z M12 6v6l4 2' },
+                { id: 'community', name: '历史', path: 'M9 17v1a3 3 0 1 0 6 0v-1 M9 10a3 3 0 1 1 0-6 3 3 0 0 1 0 6z M15.5 13H20v-2l-4.5-1 M8.5 13H4v-2l4.5-1' },
+                { id: 'profile', name: '日举', path: 'M19 3H5v18h14V3z M9 8h6v6H9V8z' }
+            ];
+
+            const switchTab = (id, event) => {
+                currentTab.value = id;
+                createInkRipple(event);
+            };
+
+            const createInkRipple = (event) => {
+                const button = event && event.currentTarget;
+                if (!button) return;
+                const rect = button.getBoundingClientRect();
+                const ripple = document.createElement('div');
+                ripple.className = 'ink-ripple animate-ink';
+                const x = event.clientX - rect.left;
+                const y = event.clientY - rect.top;
+                ripple.style.left = x + 'px';
+                ripple.style.top = y + 'px';
+                button.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 500);
+            };
+
+            const toggleExtraInput = () => {
+                extraInputExpanded.value = !extraInputExpanded.value;
+            };
+
+            const triggerFile = () => {
+                if (fileInput.value) fileInput.value.click();
+            };
+
+            const handleFile = (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                uploadedFileName.value = file.name;
+                if (!file.type.startsWith('text/')) {
+                    analysisError.value = '暂仅支持文本文件，请将文章内容复制粘贴。';
+                    fileContent.value = '';
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const txt = (reader.result || '').toString();
+                    fileContent.value = txt.slice(0, 15000);
+                };
+                reader.readAsText(file, 'utf-8');
+            };
+
+            const splitParagraphs = (text) => {
+                if (!text) return [];
+                const raw = text
+                    .split(/\n+/)
+                    .map(t => t.trim())
+                    .filter(Boolean);
+                if (raw.length === 1 && raw[0].length > 80) {
+                    // 若只有一大段且较长，则按句号等标点进一步拆成多段
+                    return raw[0]
+                        .split(/(?<=。|！|？)/)
+                        .map(t => t.trim())
+                        .filter(Boolean);
+                }
+                return raw;
+            };
+
+            const summaryParagraphs = computed(() => {
+                return analysisResult.value && analysisResult.value.summary
+                    ? splitParagraphs(analysisResult.value.summary)
+                    : [];
+            });
+
+            const deepParagraphs = computed(() => {
+                return analysisResult.value && analysisResult.value.deep_analysis
+                    ? splitParagraphs(analysisResult.value.deep_analysis)
+                    : [];
+            });
+
+            const expansionParagraphs = computed(() => {
+                return expansionText.value ? splitParagraphs(expansionText.value) : [];
+            });
+
+            // 行测精析段落拆分：自动按照句子/换行拆成多段，首段可适度加重
+            const hcExplainCorrectParagraphs = computed(() => {
+                return hcExplainContent.value && hcExplainContent.value.correct
+                    ? splitParagraphs(hcExplainContent.value.correct)
+                    : [];
+            });
+
+            const hcExplainPitfallParagraphs = computed(() => {
+                return hcExplainContent.value && hcExplainContent.value.pitfalls
+                    ? splitParagraphs(hcExplainContent.value.pitfalls)
+                    : [];
+            });
+
+            const hcExplainWhyWrongParagraphs = computed(() => {
+                return hcExplainContent.value && hcExplainContent.value.why_wrong
+                    ? splitParagraphs(hcExplainContent.value.why_wrong)
+                    : [];
+            });
+
+            const expansionLengthOptions = [
+                { value: 'short', label: '短' },
+                { value: 'medium', label: '中' },
+                { value: 'long', label: '长' }
+            ];
+
+            const callQwen = async (prompt, temperature = 0.3) => {
+                const response = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + apiKey
+                    },
+                    body: JSON.stringify({
+                        model: 'qwen-plus',
+                        messages: [
+                            { role: 'system', content: '你是一位擅长中文阅读理解与公考辅导的助教，用简体中文回答。' },
+                            { role: 'user', content: prompt }
+                        ],
+                        temperature
+                    })
+                });
+                if (!response.ok) throw new Error('网络错误');
+                const data = await response.json();
+                return (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content)
+                    ? data.choices[0].message.content.trim()
+                    : '';
+            };
+
+            const analyzeArticle = async (event) => {
+                if (event) createInkRipple(event);
+
+                analysisError.value = '';
+                analysisResult.value = null;
+
+                const linkOrText = (articleInput.value || '').trim();
+                const extraText = (manualInput.value || '').trim() || (fileContent.value || '').trim();
+                const useExtra = !!extraText;
+                const raw = useExtra ? extraText : linkOrText;
+
+                if (!raw) {
+                    analysisError.value = '请先提供文章链接、正文或上传文本文件。';
+                    return;
+                }
+
+                analysisLoading.value = true;
+
+                const isUrl = /^https?:\/\//i.test(linkOrText) && !useExtra;
+                let finalContent = raw;
+                let sourceInfo = '';
+
+                if (isUrl) {
+                    const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(linkOrText);
+                    try {
+                        const res = await fetch(proxyUrl);
+                        if (!res.ok) throw new Error('代理请求失败');
+                        const html = await res.text();
+                        const parser = new DOMParser();
+                        const doc = parser.parseFromString(html, 'text/html');
+                        doc.querySelectorAll('script, style, noscript, iframe, nav, footer, header, aside').forEach(el => el.remove());
+                        let bodyText = '';
+                        const articleEl = doc.querySelector('article') || doc.querySelector('.article') || doc.querySelector('.content') || doc.querySelector('.post-content') || doc.querySelector('#js_content') || doc.querySelector('.Post-RichText') || doc.body;
+                        if (articleEl) {
+                            bodyText = articleEl.innerText || articleEl.textContent || '';
+                        }
+                        bodyText = bodyText.replace(/\s+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+                        if (bodyText.length > 100) {
+                            finalContent = bodyText.slice(0, 15000);
+                            sourceInfo = `\n（以上内容真实抓取自链接：${linkOrText}）`;
+                        } else {
+                            throw new Error('正文内容过少');
+                        }
+                    } catch (e) {
+                        console.warn('CORS代理抓取失败，尝试备用方案:', e);
+                        try {
+                            const backupProxy = 'https://corsproxy.io/?' + encodeURIComponent(linkOrText);
+                            const res2 = await fetch(backupProxy);
+                            if (!res2.ok) throw new Error('备用代理失败');
+                            const html2 = await res2.text();
+                            const parser2 = new DOMParser();
+                            const doc2 = parser2.parseFromString(html2, 'text/html');
+                            doc2.querySelectorAll('script, style, noscript, iframe').forEach(el => el.remove());
+                            let text2 = doc2.body ? (doc2.body.innerText || doc2.body.textContent || '') : '';
+                            text2 = text2.replace(/\s+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+                            if (text2.length > 100) {
+                                finalContent = text2.slice(0, 15000);
+                                sourceInfo = `\n（以上内容真实抓取自链接：${linkOrText}）`;
+                            } else {
+                                throw new Error('备用方案正文不足');
+                            }
+                        } catch (e2) {
+                            console.warn('备用代理也失败:', e2);
+                            analysisError.value = '无法获取该链接内容，请直接粘贴文章正文。';
+                            analysisLoading.value = false;
+                            return;
+                        }
+                    }
+                }
+
+                lastContent.value = finalContent;
+                lastSourceInfo.value = sourceInfo;
+
+                const prompt = `你是一位中文阅读理解助教，请围绕考公备考同学的需要，对下面的文章内容进行分析，要求：\n1. 先给出尽量多的中文关键词（8-15 个，不要英文，不要编号，尽量覆盖主题、立场、场景等多个维度）；\n2. 用两三句话概括文章的主体内容，做到完整、准确、避免空泛套话；\n3. 写一段「篇幅较长、结构清晰」的文章内容分析，至少包含：\n   - 对文章核心观点和主要论据的梳理；\n   - 按照文章原有行文顺序，依次概括每一部分大致在讲什么；\n   - 指出作者的情绪基调、价值取向及其在文中的变化；\n   - 点出文章在结构布局、论证方式上的特点（如总分、对比、层进、引用典故等）；\n   - 结合申论/行测备考，说明这篇文章可以如何用于积累素材或训练思维。\n请使用自然连贯的段落说明，语句顺序清楚，情绪和逻辑递进明确，避免简单罗列要点或生硬分条。\n\n请只返回 JSON，不要额外说明。JSON 结构为：\n{\n  "keywords": ["关键词1", "关键词2"],\n  "summary": "两三句话的主体内容概括",\n  "deep_analysis": "一段较长、条理清晰、涵盖大意和解读的分析文字"\n}\n\n待分析内容如下：\n${finalContent}${sourceInfo}`;
+
+                try {
+                    const text = await callQwen(prompt, 0.3);
+                    let parsed;
+                    try {
+                        parsed = JSON.parse(text);
+                    } catch (e) {
+                        parsed = {
+                            keywords: [],
+                            summary: '',
+                            deep_analysis: text || '分析结果解析失败，可稍后重试。'
+                        };
+                    }
+                    const normalized = {
+                        keywords: Array.isArray(parsed.keywords) ? parsed.keywords : [],
+                        summary: parsed.summary || '',
+                        deep_analysis: parsed.deep_analysis || ''
+                    };
+                    analysisResult.value = normalized;
+
+                    // 写入历史记录
+                    const record = {
+                        id: Date.now() + '-' + Math.random().toString(16).slice(2),
+                        createdAt: Date.now(),
+                        link: isUrl ? linkOrText : '',
+                        isUrl,
+                        sourceInfo,
+                        content: finalContent,
+                        keywords: normalized.keywords,
+                        summary: normalized.summary,
+                        deep_analysis: normalized.deep_analysis,
+                        expansions: []
+                    };
+                    historyList.value.unshift(record);
+                    try {
+                        localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList.value.slice(0, 50)));
+                    } catch (e) {
+                        console.warn('保存历史到本地失败', e);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    analysisError.value = '分析失败，请稍后重试或检查网络。';
+                } finally {
+                    analysisLoading.value = false;
+                }
+            };
+
+            const openAiMini = (topic, event) => {
+                if (!topic) return;
+                const appEl = document.getElementById('app');
+                if (!appEl) return;
+                const appRect = appEl.getBoundingClientRect();
+                aiMiniX.value = event.clientX - appRect.left;
+                aiMiniY.value = event.clientY - appRect.top - 28;
+                aiMiniVisible.value = true;
+                aiMiniTopic.value = topic;
+                aiMiniAnalysis.value = { concept: '', related: '', extend: '', in_text: '' };
+            };
+
+            const toggleMiniDialog = () => {
+                if (!aiMiniCardVisible.value) {
+                    aiMiniCardVisible.value = true;
+                    runAiMini();
+                } else {
+                    aiMiniCardVisible.value = false;
+                }
+            };
+
+            const runAiMini = async () => {
+                if (!aiMiniTopic.value || aiMiniLoading.value) return;
+                aiMiniLoading.value = true;
+                aiMiniAnalysis.value = { concept: '', related: '', extend: '', in_text: '' };
+
+                const base = lastContent.value || '';
+                const source = lastSourceInfo.value || '';
+                const miniPrompt = `你是一位中文阅读理解助教。现在有一篇文章，以及其中的一个词语，需要你对这个词做一段精致的小型分析，要求：\n1. 先用 1-2 句解释该词的大致含义或核心概念，归入「概念」。\n2. 再用 1-2 句补充与该词相关的背景、典故或现实联想，归入「相关」。\n3. 用 2-3 句做适度延伸，可以联系申论/行测、社会议题或价值思考，归入「拓展」。\n4. 结合原文，点出该词在文中的作用、情绪走向或结构功能（如铺垫、转折、点题、抒情、议论等），归入「源文」。\n请严格按照下述 JSON 结构回答，不要出现多余说明或注释：\n{\n  "concept": "一句或两句，对该词含义的概括说明",\n  "related": "一句或两句，与其相关的背景、典故或现实联想",\n  "extend": "两三句，向申论/行测或社会议题做适度延伸",\n  "in_text": "两三句，说明该词在原文中的作用、情绪和结构功能"\n}\n\n需要细读的词是：「${aiMiniTopic.value}」。\n原文如下：\n${base}${source}`;
+
+                try {
+                    const miniText = await callQwen(miniPrompt, 0.4);
+                    let parsed;
+                    try {
+                        parsed = JSON.parse(miniText);
+                    } catch (e) {
+                        parsed = {
+                            concept: miniText || '',
+                            related: '',
+                            extend: '',
+                            in_text: ''
+                        };
+                    }
+                    aiMiniAnalysis.value = {
+                        concept: parsed.concept || '',
+                        related: parsed.related || '',
+                        extend: parsed.extend || '',
+                        in_text: parsed.in_text || ''
+                    };
+                } catch (e) {
+                    console.error(e);
+                    aiMiniAnalysis.value = {
+                        concept: '暂时无法细读该处，可稍后再试。',
+                        related: '',
+                        extend: '',
+                        in_text: ''
+                    };
+                } finally {
+                    aiMiniLoading.value = false;
+                }
+            };
+
+            const closeAiMini = () => {
+                aiMiniVisible.value = false;
+                aiMiniCardVisible.value = false;
+                aiMiniAnalysis.value = { concept: '', related: '', extend: '', in_text: '' };
+                aiMiniTopic.value = '';
+                aiMiniLoading.value = false;
+            };
+
+            // 拓展分析：配置与执行
+            const openExpansionConfig = () => {
+                expansionConfigVisible.value = true;
+            };
+
+            const closeExpansionConfig = () => {
+                expansionConfigVisible.value = false;
+            };
+
+            const runExpansion = async () => {
+                if (!analysisResult.value || expansionLoading.value) return;
+                expansionLoading.value = true;
+                expansionText.value = '';
+
+                // 计算篇幅与偏离度提示
+                let lengthHint = '';
+                if (expansionLength.value === 'short') {
+                    lengthHint = '整体控制在 300-500 字左右，段落不宜过长。';
+                } else if (expansionLength.value === 'medium') {
+                    lengthHint = '整体控制在 500-800 字左右，段落分明、层次清晰。';
+                } else {
+                    lengthHint = '整体控制在 800-1200 字左右，可以适度铺陈、分段展开。';
+                }
+
+                const dev = expansionDeviation.value || 0;
+                let devHint = '';
+                if (dev <= 2) {
+                    devHint = '与原文主题紧密贴合，不要跑题，只做轻微延伸与补充。';
+                } else if (dev <= 5) {
+                    devHint = '在保持原文主题与立场的前提下，适度引申，可以补充现实案例、申论角度与反思。';
+                } else if (dev <= 8) {
+                    devHint = '可以在原文主题基础上大胆联想，联系更多社会议题与公共政策，但整体基调仍需与原文相协调。';
+                } else {
+                    devHint = '可以比较自由地联想到其他相关话题，但仍需在文中点明与原文主旨之间的联系，避免完全跑题。';
+                }
+
+                const base = lastContent.value || '';
+                const source = lastSourceInfo.value || '';
+                const summary = analysisResult.value.summary || '';
+                const deep = analysisResult.value.deep_analysis || '';
+
+                const prompt = `下面是一篇文章的原文节选与你的分析，请在此基础上写一篇「拓展稿」，要求：\n1. 语言风格与原文及分析保持一致，偏向中文议论文/申论风格。\n2. ${lengthHint}\n3. ${devHint}\n4. 拓展稿需有清晰的结构起伏：开头点题，中间分段展开，结尾收束与提升。\n5. 不要输出分析提纲或条目式列表，而是自然段落组成的一整篇文字。\n6. 段落之间使用换行分隔，避免使用序号、小标题等。\n\n【原文节选】\n${base}${source}\n\n【原分析·主体】\n${summary}\n\n【原分析·细读】\n${deep}`;
+
+                try {
+                    const temp = Math.min(0.9, Math.max(0.3, 0.35 + (dev * 0.04)));
+                    const text = await callQwen(prompt, temp || 0.5);
+                    expansionText.value = text || '';
+
+                    // 记录当前拓展信息
+                    const now = Date.now();
+                    let modeLabel = '中篇';
+                    if (expansionLength.value === 'short') modeLabel = '短稿';
+                    if (expansionLength.value === 'long') modeLabel = '长卷';
+
+                    const expRecord = {
+                        createdAt: now,
+                        mode: expansionLength.value,
+                        modeLabel,
+                        deviation: dev,
+                        text: expansionText.value
+                    };
+
+                    // 挂载到最近一条历史记录
+                    if (historyList.value.length) {
+                        // 优先挂载到当前关联的历史记录；若不存在，则退回到最新一条
+                        let target = null;
+                        if (currentHistoryId && currentHistoryId.value) {
+                            target = historyList.value.find(h => h.id === currentHistoryId.value) || null;
+                        }
+                        if (!target) {
+                            target = historyList.value[0];
+                        }
+                        if (target) {
+                            if (!Array.isArray(target.expansions)) target.expansions = [];
+                            target.expansions.unshift(expRecord);
+                            try {
+                                localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList.value.slice(0, 50)));
+                            } catch (e) {
+                                console.warn('保存拓展到本地失败', e);
+                            }
+                        }
+                    }
+
+                    currentExpansionInfo.value = expRecord;
+                    expansionConfigVisible.value = false;
+                    expansionResultVisible.value = true;
+                } catch (e) {
+                    console.error(e);
+                    alert('拓展生成失败，可稍后再试。');
+                } finally {
+                    expansionLoading.value = false;
+                }
+            };
+
+            const openExpansionDetail = (exp, parent) => {
+                if (!exp) return;
+                currentExpansionInfo.value = exp;
+                expansionText.value = exp.text || '';
+                expansionResultVisible.value = true;
+            };
+
+            const closeExpansionResult = () => {
+                expansionResultVisible.value = false;
+                expansionText.value = '';
+                currentExpansionInfo.value = null;
+            };
+
+            // 行测模式：配置与出题
+            const openHcConfig = () => {
+                hcConfigVisible.value = true;
+            };
+
+            const closeHcConfig = () => {
+                if (hcGenerating.value) return;
+                hcConfigVisible.value = false;
+            };
+
+            const toggleHcType = (value) => {
+                const arr = hcSelectedTypes.value;
+                const idx = arr.indexOf(value);
+                if (idx === -1) arr.push(value);
+                else arr.splice(idx, 1);
+            };
+
+            const parseHcQuestions = (rawText) => {
+                // 期望 AI 返回 JSON 数组；若失败，则简单拆分
+                try {
+                    const parsed = JSON.parse(rawText);
+                    if (Array.isArray(parsed)) return parsed;
+                } catch (e) {
+                    // 非 JSON，尝试按空行粗略拆分
+                    const blocks = rawText.split(/\n{2,}/).map(t => t.trim()).filter(Boolean);
+                    return blocks.map((b, idx) => ({
+                        id: 'q-' + idx,
+                        stem: b,
+                        options: [],
+                        answer: '',
+                        type: '',
+                        analysis: ''
+                    }));
+                }
+                return [];
+            };
+
+            const startHcGeneration = async () => {
+                if (!analysisResult.value || !hcSelectedTypes.value.length || hcGenerating.value) return;
+                hcGenerating.value = true;
+                hcQuestions.value = [];
+                hcAnswers.value = {};
+                hcScoreSummary.value = null;
+
+                const base = lastContent.value || '';
+                const source = lastSourceInfo.value || '';
+                const summary = analysisResult.value.summary || '';
+                const deep = analysisResult.value.deep_analysis || '';
+
+                const typeLabels = hcTypeOptions
+                    .filter(t => hcSelectedTypes.value.includes(t.value))
+                    .map(t => t.label)
+                    .join('、');
+
+                const difficultyLabel = hcDifficulty.value === 1 ? '基础偏易' : (hcDifficulty.value === 2 ? '中等' : '较难偏难');
+
+                const prompt = `你是一名顶级公考行测命题专家，现在要基于给定材料命制一套行测选择题，用于省考/国考水平训练。要求：\n\n【材料】\n${base}${source}\n\n【材料分析提示】\n主体概括：${summary}\n详细分析：${deep}\n\n【命题总体要求】\n1. 所有试题均为四选一或五选一的客观选择题，不要非选择题。\n2. 题目要严谨、指向明确，禁止模棱两可或多解题，选项设计需有典型的干扰项。\n3. 命题逻辑需符合公务员行测标准，题干、选项表述规范，不出现明显语病。\n4. 题目难度整体控制在「${difficultyLabel}」水平。\n5. 请严格按照我指定的题型范围命题，题型包括：${typeLabels}。\n6. 出题数量为：${hcQuestionCount.value} 道题。\n7. 题目既要紧扣原文材料，又允许在偏离度 ${hcDeviation.value} 的范围内，基于材料主题作适当延伸联想，但须在解析中说明与原文的联系。\n\n【输出格式】\n请只返回 JSON，不要额外说明。JSON 结构为：\n[\n  {\n    "id": "题目ID，可用数字或字符串",\n    "type": "题型名称，例如：政治理论/常识考察/言语理解/数量关系/图形推理/定义判断/类比推理/逻辑判断/资料分析",\n    "stem": "题干内容，简洁严谨",\n    "options": ["A. 选项内容", "B. 选项内容", "C. 选项内容", "D. 选项内容"],\n    "answer": "正确选项，例如 A 或 B 等",\n    "analysis": "较为详细的解析：包括本题考点、命题意图、错误选项排除逻辑，以及与原文材料的联系"\n  }
+]`;
+
+                try {
+                    const text = await callQwen(prompt, 0.4);
+                    const parsed = parseHcQuestions(text);
+                    // 规范化题目结构
+                    hcQuestions.value = parsed.map((q, idx) => ({
+                        id: q.id || ('hc-' + idx + '-' + Date.now()),
+                        type: q.type || '',
+                        stem: q.stem || '',
+                        options: Array.isArray(q.options) ? q.options : [],
+                        answer: q.answer || '',
+                        analysis: q.analysis || '',
+                        showAnalysis: false,
+                        userCorrect: false
+                    }));
+                    hcConfigVisible.value = false;
+                    startHcTimer();
+                } catch (e) {
+                    console.error(e);
+                    alert('行测试题生成失败，可稍后再试。');
+                } finally {
+                    hcGenerating.value = false;
+                }
+            };
+
+            const selectHcOption = (q, idx) => {
+                if (!q || !q.id) return;
+                const copy = { ...hcAnswers.value };
+                copy[q.id] = idx;
+                hcAnswers.value = copy;
+            };
+
+            const submitHcExam = () => {
+                if (!hcQuestions.value.length) return;
+                stopHcTimer();
+                let correct = 0;
+                hcQuestions.value = hcQuestions.value.map(q => {
+                    if (!q.answer || !Array.isArray(q.options) || !q.options.length) {
+                        q.userCorrect = false;
+                        return q;
+                    }
+                    const idx = hcAnswers.value[q.id];
+                    const letter = idx != null ? String.fromCharCode(65 + idx) : '';
+                    q.userCorrect = letter && q.answer && q.answer.trim().toUpperCase().startsWith(letter.toUpperCase());
+                    if (q.userCorrect) correct += 1;
+                    return q;
+                });
+                hcScoreSummary.value = {
+                    correct,
+                    total: hcQuestions.value.length
+                };
+            };
+
+            const closeHcQuestions = () => {
+                if (!confirm('确认关闭当前行测答题框？')) return;
+                if (!confirm('关闭后计时与本次作答状态将清空，仍要关闭吗？')) return;
+                stopHcTimer();
+                hcQuestionsVisible.value = false;
+            };
+
+            // 行测题目 AI 一键精析
+            const openHcAiExplain = (q) => {
+                if (!q) return;
+                hcExplainQuestion.value = q;
+                hcExplainContent.value = { correct: '', pitfalls: '', why_wrong: '' };
+                hcExplainVisible.value = true;
+                runHcAiExplain();
+            };
+
+            const closeHcExplain = () => {
+                hcExplainVisible.value = false;
+                hcExplainLoading.value = false;
+                hcExplainQuestion.value = null;
+                hcExplainContent.value = { correct: '', pitfalls: '', why_wrong: '' };
+            };
+
+            const runHcAiExplain = async () => {
+                if (!hcExplainQuestion.value || hcExplainLoading.value) return;
+                hcExplainLoading.value = true;
+                hcExplainContent.value = { correct: '', pitfalls: '', why_wrong: '' };
+
+                const q = hcExplainQuestion.value;
+                const base = lastContent.value || '';
+                const source = lastSourceInfo.value || '';
+                const userChoiceIdx = hcAnswers.value[q.id];
+                const userChoiceLetter = userChoiceIdx != null ? String.fromCharCode(65 + userChoiceIdx) : '';
+
+                const explainPrompt = `你是一名顶级公务员考试行测解析专家，现在需要对一道行测选择题做深度精析。要求逻辑严谨、语言规范，达到省考/国考顶级命题与解析水准。请严格按照以下结构输出，并只返回 JSON：\n\n1. 正确逻辑：\n   - 指明本题属于哪一类行测题型（如：言语理解中的主旨概括、数量关系中的方程应用等），核心考察哪些知识点或能力点（如阅读理解、逻辑推理、数据处理、图形抽象、定义辨析等）；\n   - 从题干关键信息出发，完整还原从 0 到 1 的解题思路与推理链条（包括必要的中间步骤、换算、逻辑推演），用严谨但通俗的语言说明为什么这样做；\n   - 明确指出正确选项是哪一个，并结合题干与设问语解释“为什么它是对的”。\n2. 易错点分析：\n   - 逐个选项进行分析（包括正确选项与所有错误选项）：\n     * 对每个选项先给出“基本含义/对应思路”的简要说明；\n     * 再说明其在本题中的对错原因；\n   - 对所有错误选项重点分析：\n     * 该选项的干扰设计逻辑（为什么会迷惑考生）；\n     * 常见的思维误区或惯性（例如想当然、以偏概全、偷换概念、没看完条件、运算粗心等）；\n     * 这些易错点在历年行测真题中的典型表现形式，适当举出类似套路。\n3. 做题人为什么会错：\n   - 综合本题情境，分析考生在审题、理解、运算或逻辑推理上的典型错误路径：他们容易在哪些环节掉链子；\n   - 如果提供了考生作答情况，请结合其所选选项，重点解释“选择该选项的考生通常是怎么想的”，其背后的知识盲区或思维偏差是什么；\n   - 给出在以后的做题中如何避免类似错误的具体建议（如审题步骤、列式习惯、排除顺序、先整体后局部等方法上的指导）；\n   - 最后用 1-2 句话对本题做一个简短而精炼的总结，归纳本题的解题方法与记忆要点（可提炼为一句“口诀感”的话）。\n\n请使用下列 JSON 结构回答，不要添加注释和多余说明：\n{\n  "correct": "围绕正确逻辑和考察能力点的详细分析文字（包含题型定性、能力点说明、完整解题链条与正确选项说明）",\n  "pitfalls": "围绕各选项易错点、干扰逻辑和误区的详细分析文字（逐选项分析，指出干扰设计与常见混淆）",\n  "why_wrong": "围绕做题人为什么会错、如何避免，以及最后简短总结与方法归纳的分析文字"\n}\n\n【题干】\n${q.stem || ''}\n\n【选项】\n${Array.isArray(q.options) ? q.options.join('\\n') : ''}\n\n【标准答案】${q.answer || ''}\n【考生作答】${userChoiceLetter || '（尚未作答或未知）'}\n\n【命题材料背景】\n${base}${source}`;
+
+                try {
+                    const text = await callQwen(explainPrompt, 0.4);
+                    let parsed;
+                    try {
+                        parsed = JSON.parse(text);
+                    } catch (e) {
+                        parsed = { correct: text || '', pitfalls: '', why_wrong: '' };
+                    }
+                    hcExplainContent.value = {
+                        correct: parsed.correct || '',
+                        pitfalls: parsed.pitfalls || '',
+                        why_wrong: parsed.why_wrong || ''
+                    };
+                } catch (e) {
+                    console.error(e);
+                    hcExplainContent.value = {
+                        correct: '解析生成失败，可稍后再试。',
+                        pitfalls: '',
+                        why_wrong: ''
+                    };
+                } finally {
+                    hcExplainLoading.value = false;
+                }
+            };
+
+            // 申论模式：配置与出题
+            const openSlConfig = () => {
+                slConfigVisible.value = true;
+            };
+
+            const closeSlConfig = () => {
+                if (slGenerating.value) return;
+                slConfigVisible.value = false;
+            };
+
+            const toggleSlType = (value) => {
+                const arr = slSelectedTypes.value;
+                const idx = arr.indexOf(value);
+                if (idx === -1) arr.push(value);
+                else arr.splice(idx, 1);
+            };
+
+            const startSlGeneration = async () => {
+                if (!analysisResult.value || !slSelectedTypes.value.length || slGenerating.value) return;
+                slGenerating.value = true;
+                slQuestions.value = [];
+
+                const base = lastContent.value || '';
+                const source = lastSourceInfo.value || '';
+                const summary = analysisResult.value.summary || '';
+                const deep = analysisResult.value.deep_analysis || '';
+
+                const typeLabels = slTypeOptions
+                    .filter(t => slSelectedTypes.value.includes(t.value))
+                    .map(t => t.label)
+                    .join('、');
+
+                const difficultyLabel = slDifficulty.value === 1 ? '基础偏易' : (slDifficulty.value === 2 ? '中等' : '较难偏难');
+
+                const prompt = `你是一名顶级公务员考试申论命题专家，现在要基于给定材料命制一套申论题目，用于省考/国考水平训练。要求：\n\n【材料】\n${base}${source}\n\n【材料分析提示】\n主体概括：${summary}\n详细分析：${deep}\n\n【命题总体要求】\n1. 题目水准须达到国家公务员考试申论真题标准，逻辑严谨、指向明确。\n2. 命题要覆盖：文体限定、作答字数要求、作答内容要点提示（隐含得分点）、基本作答要求（如观点鲜明、结构完整、语言规范等）。\n3. 请根据下列申论题型命制题目，每种题型生成 1 道题：${typeLabels}。\n4. 难度控制在「${difficultyLabel}」水平。\n5. 偏离度 ${slDeviation.value}：数值越高，题目可以在材料基础上适度延伸到更广的现实情境，但必须在题干或作答要求中说明与材料的联系。\n6. 大作文题的推荐作答字数限定在 1000-1200 字；其他题型的推荐作答字数在 250-500 字之间，可根据题型和考查重点自行设定，并在题目中明确给出。\n\n【输出格式】\n请只返回 JSON，不要额外说明。JSON 结构为：\n[\n  {\n    "id": "题目ID，可用数字或字符串",\n    "category": "题型中文名称，例如 概括题/原因题/启示题/对策题/综合题/应用文/大作文",\n    "type": "题型英文代号，可与我给出的 value 对应，例如 summary/reason/inspire/counter/composite/applied/essay",\n    "stem": "题干内容，需包含材料背景引用、设问方式等，表述清晰严谨",\n    "requirements": "作答要求，需包含文体限定、字数要求、作答内容要点或得分点提示、注意事项等",\n    "wordLimit": "推荐字数范围描述，例如：\"1000-1200 字\" 或 \"300 字左右\""\n  }\n]`;
+
+                try {
+                    const text = await callQwen(prompt, 0.4);
+                    let parsed;
+                    try {
+                        parsed = JSON.parse(text);
+                    } catch (e) {
+                        parsed = [];
+                    }
+                    const arr = Array.isArray(parsed) ? parsed : [];
+                    slQuestions.value = arr.map((q, idx) => ({
+                        id: q.id || ('sl-' + idx + '-' + Date.now()),
+                        category: q.category || '',
+                        type: q.type || '',
+                        stem: q.stem || '',
+                        requirements: q.requirements || '',
+                        wordLimit: q.wordLimit || '',
+                        showAnswerArea: false,
+                        userAnswer: '',
+                        aiAnswer: '',
+                        aiAnswerLoading: false,
+                        aiScore: null,
+                        aiScoringLoading: false
+                    }));
+                    slConfigVisible.value = false;
+                    // 出题后自动收起配置，并重置全屏状态
+                    slPaperFullscreen.value = false;
+                } catch (e) {
+                    console.error(e);
+                    alert('申论题目生成失败，可稍后再试。');
+                } finally {
+                    slGenerating.value = false;
+                }
+            };
+
+            const runSlAiAnswer = async (q) => {
+                if (!q || q.aiAnswerLoading) return;
+                q.aiAnswerLoading = true;
+
+                const base = lastContent.value || '';
+                const source = lastSourceInfo.value || '';
+
+                const prompt = `你是一名顶级公务员考试申论阅卷与答题专家，现在需要根据给定材料和题目，给出一份高水准参考作答。要求：\n\n1. 回答语言规范、逻辑清晰、结构完整，符合公考申论阅卷标准。\n2. 严格符合题目给出的文体限定、字数要求、作答要点与基本要求。\n3. 大作文题的作答字数一般控制在 1000-1200 字之间；其他题型一般控制在 250-500 字之间。\n4. 尤其要严格遵守本题在题干或 wordLimit 中给出的【推荐字数】区间：你需要先在心中估算出该区间的大致下限和上限（例如“400-500 字”则下限约 400、上限约 500），并在此区间内完成作答；不得明显低于下限，也不得超过上限，更不能远超上限。若题目给出的字数为“X 字左右”，请将字数控制在 X±10% 的范围内。\n5. 作答要围绕材料与题目设问，做到观点鲜明、层次分明，论据充分、分析透彻。\n6. 对于对策题、综合题等，注意条理清晰、分类合理，避免空泛堆砌。\n\n【题型】${q.category || ''}\n【推荐字数】${q.wordLimit || ''}\n【题干】\n${q.stem || ''}\n\n【作答要求】\n${q.requirements || ''}\n\n【供参考的背景材料】\n${base}${source}`;
+
+                try {
+                    const text = await callQwen(prompt, 0.4);
+                    q.aiAnswer = text || '';
+                } catch (e) {
+                    console.error(e);
+                    q.aiAnswer = '参考作答生成失败，可稍后再试或自行作答。';
+                } finally {
+                    q.aiAnswerLoading = false;
+                }
+            };
+
+            const runSlAiScore = async (q) => {
+                if (!q || q.aiScoringLoading) return;
+                if (!q.userAnswer || !q.userAnswer.trim()) {
+                    alert('请先在作答区粘贴或写入您的答案，再进行判分。');
+                    return;
+                }
+                q.aiScoringLoading = true;
+
+                const base = lastContent.value || '';
+                const source = lastSourceInfo.value || '';
+
+                const scorePrompt = `你是一名国家公务员考试申论阅卷专家，现在需要根据「真题命题水准」对一份考生作答进行专业评分与点评。请严格按照以下要求执行，并只返回 JSON：\n\n一、评分维度（共 8 项，每项满分 100 分）：\n1. 立意与主题把握：是否准确把握材料主旨，观点是否鲜明、方向是否正确。\n2. 素材理解与运用：是否准确理解材料内涵，是否能结合材料进行恰当引用、概括和分析。\n3. 结构布局与条理：开头-主体-结尾是否完整，段落是否清晰，层次是否合理。\n4. 逻辑严谨性：论点与论据之间是否有清晰的推理链条，是否存在跳跃、矛盾或自相矛盾。\n5. 语言表达与规范：语言是否规范、流畅，有无明显语病，书面化程度是否符合申论要求。\n6. 针对性与任务完成度：是否紧扣题干设问，是否覆盖题目要求的要点，是否有明显遗漏或跑题。\n7. 思维深度与分析力度：是否能够对问题进行深入分析，有无提出有价值的见解或透彻的论证。\n8. 创新性与亮点：在观点、结构、表达或材料整合上是否有亮点，是否超出一般模板化表达。\n\n二、评分与输出要求：\n1. 先对上述 8 个维度分别给出 0-100 之间的整数分数，并结合本题特点写出针对性的点评。\n2. 再给出一个综合总分（0-100），并给出一个等级评价（例如：优秀/良好/中等/及格/待提高 等）。\n3. 在给出各维度分数和综合总分时，要综合考察作答字数是否符合题目给定或推荐的字数区间：字数明显低于下限或显著超过上限，应在“针对性与任务完成度”“结构布局与条理”等相关维度中予以扣分，并在点评中点明字数问题。\n4. 综合评价中要简明指出本答案的整体优点和主要不足。\n5. 改进建议部分要给出具体、可操作的建议，而不是空泛套话。\n\n请严格使用如下 JSON 结构作答，不要添加多余说明或注释：\n{\n  "overall_score": 0-100,\n  "level": "等级评价，如 优秀/良好/中等/及格/待提高",\n  "dimensions": [\n    { "name": "立意与主题把握", "score": 0-100, "comment": "该维度的简要点评" },\n    { "name": "素材理解与运用", "score": 0-100, "comment": "该维度的简要点评" },\n    { "name": "结构布局与条理", "score": 0-100, "comment": "该维度的简要点评" },\n    { "name": "逻辑严谨性", "score": 0-100, "comment": "该维度的简要点评" },\n    { "name": "语言表达与规范", "score": 0-100, "comment": "该维度的简要点评" },\n    { "name": "针对性与任务完成度", "score": 0-100, "comment": "该维度的简要点评" },\n    { "name": "思维深度与分析力度", "score": 0-100, "comment": "该维度的简要点评" },\n    { "name": "创新性与亮点", "score": 0-100, "comment": "该维度的简要点评" }\n  ],\n  "summary": "对本答案的总体简要评价，2-4 句",\n  "advice": "对本考生以后如何提高申论作答水平的具体建议，3-6 句"\n}\n\n【题型】${q.category || ''}\n【推荐字数】${q.wordLimit || ''}\n【题干】\n${q.stem || ''}\n\n【作答要求】\n${q.requirements || ''}\n\n【参考材料节选】\n${base}${source}\n\n【考生答案】\n${q.userAnswer || ''}`;
+
+                try {
+                    const text = await callQwen(scorePrompt, 0.2);
+                    let parsed;
+                    try {
+                        parsed = JSON.parse(text);
+                    } catch (e) {
+                        parsed = null;
+                    }
+                    if (parsed && typeof parsed === 'object') {
+                        q.aiScore = {
+                            overall_score: parsed.overall_score ?? '-',
+                            level: parsed.level || '',
+                            dimensions: Array.isArray(parsed.dimensions) ? parsed.dimensions : [],
+                            summary: parsed.summary || '',
+                            advice: parsed.advice || ''
+                        };
+                    } else {
+                        q.aiScore = {
+                            overall_score: '-',
+                            level: '解析失败',
+                            dimensions: [],
+                            summary: '判分结果解析失败，可稍后重试。',
+                            advice: ''
+                        };
+                    }
+                } catch (e) {
+                    console.error(e);
+                    q.aiScore = {
+                        overall_score: '-',
+                        level: '网络错误',
+                        dimensions: [],
+                        summary: '暂时无法完成判分，请检查网络或稍后再试。',
+                        advice: ''
+                    };
+                } finally {
+                    q.aiScoringLoading = false;
+                }
+            };
+
+            const calcChars = (text) => {
+                if (!text) return 0;
+                return text.replace(/\s+/g, '').length;
+            };
+
+            const runSlAiScoreAi = async (q) => {
+                if (!q || q.aiScoringLoading) return;
+                if (!q.aiAnswer || !q.aiAnswer.trim()) {
+                    alert('暂无 AI 作答，请先点击「AI 作答」。');
+                    return;
+                }
+                q.aiScoringLoading = true;
+
+                const base = lastContent.value || '';
+                const source = lastSourceInfo.value || '';
+
+                const scorePrompt = `你是一名国家公务员考试申论阅卷专家，现在需要根据「真题命题水准」对一份参考作答进行专业评分与点评。请严格按照以下要求执行，并只返回 JSON：\n\n一、评分维度（共 8 项，每项满分 100 分）：\n1. 立意与主题把握：是否准确把握材料主旨，观点是否鲜明、方向是否正确。\n2. 素材理解与运用：是否准确理解材料内涵，是否能结合材料进行恰当引用、概括和分析。\n3. 结构布局与条理：开头-主体-结尾是否完整，段落是否清晰，层次是否合理。\n4. 逻辑严谨性：论点与论据之间是否有清晰的推理链条，是否存在跳跃、矛盾或自相矛盾。\n5. 语言表达与规范：语言是否规范、流畅，有无明显语病，书面化程度是否符合申论要求。\n6. 针对性与任务完成度：是否紧扣题干设问，是否覆盖题目要求的要点，是否有明显遗漏或跑题。\n7. 思维深度与分析力度：是否能够对问题进行深入分析，有无提出有价值的见解或透彻的论证。\n8. 创新性与亮点：在观点、结构、表达或材料整合上是否有亮点，是否超出一般模板化表达。\n\n二、评分与输出要求：\n1. 先对上述 8 个维度分别给出 0-100 之间的整数分数，并结合本题特点写出针对性的点评。\n2. 再给出一个综合总分（0-100），并给出一个等级评价（例如：优秀/良好/中等/及格/待提高 等）。\n3. 在给出各维度分数和综合总分时，要综合考察作答字数是否符合题目给定或推荐的字数区间：字数明显低于下限或显著超过上限，应在“针对性与任务完成度”“结构布局与条理”等相关维度中予以扣分，并在点评中点明字数问题。对于严重超出上限的冗长作答，要视为未严格遵守作答规范，在综合评价中明确指出这一问题。\n4. 综合评价中要简明指出本答案的整体优点和主要不足。\n5. 改进建议部分要给出具体、可操作的建议，而不是空泛套话。\n\n请严格使用如下 JSON 结构作答，不要添加多余说明或注释：\n{\n  \"overall_score\": 0-100,\n  \"level\": \"等级评价，如 优秀/良好/中等/及格/待提高\",\n  \"dimensions\": [\n    { \"name\": \"立意与主题把握\", \"score\": 0-100, \"comment\": \"该维度的简要点评\" },\n    { \"name\": \"素材理解与运用\", \"score\": 0-100, \"comment\": \"该维度的简要点评\" },\n    { \"name\": \"结构布局与条理\", \"score\": 0-100, \"comment\": \"该维度的简要点评\" },\n    { \"name\": \"逻辑严谨性\", \"score\": 0-100, \"comment\": \"该维度的简要点评\" },\n    { \"name\": \"语言表达与规范\", \"score\": 0-100, \"comment\": \"该维度的简要点评\" },\n    { \"name\": \"针对性与任务完成度\", \"score\": 0-100, \"comment\": \"该维度的简要点评\" },\n    { \"name\": \"思维深度与分析力度\", \"score\": 0-100, \"comment\": \"该维度的简要点评\" },\n    { \"name\": \"创新性与亮点\", \"score\": 0-100, \"comment\": \"该维度的简要点评\" }\n  ],\n  \"summary\": \"对本答案的总体简要评价，2-4 句\",\n  \"advice\": \"对本考生以后如何提高申论作答水平的具体建议，3-6 句\"\n}\n\n【题型】${q.category || ''}\n【推荐字数】${q.wordLimit || ''}\n【题干】\n${q.stem || ''}\n\n【作答要求】\n${q.requirements || ''}\n\n【参考材料节选】\n${base}${source}\n\n【考生答案】\n${q.aiAnswer || ''}`;
+
+                try {
+                    const text = await callQwen(scorePrompt, 0.2);
+                    let parsed;
+                    try {
+                        parsed = JSON.parse(text);
+                    } catch (e) {
+                        parsed = null;
+                    }
+                    if (parsed && typeof parsed === 'object') {
+                        q.aiScore = {
+                            overall_score: parsed.overall_score ?? '-',
+                            level: parsed.level || '',
+                            dimensions: Array.isArray(parsed.dimensions) ? parsed.dimensions : [],
+                            summary: parsed.summary || '',
+                            advice: parsed.advice || ''
+                        };
+                    } else {
+                        q.aiScore = {
+                            overall_score: '-',
+                            level: '解析失败',
+                            dimensions: [],
+                            summary: '判分结果解析失败，可稍后重试。',
+                            advice: ''
+                        };
+                    }
+                } catch (e) {
+                    console.error(e);
+                    q.aiScore = {
+                        overall_score: '-',
+                        level: '网络错误',
+                        dimensions: [],
+                        summary: '暂时无法完成判分，请检查网络或稍后再试。',
+                        advice: ''
+                    };
+                } finally {
+                    q.aiScoringLoading = false;
+                }
+            };
+
+            const handleScroll = () => {
+                if (mainScroll.value) {
+                    isScrolled.value = mainScroll.value.scrollTop > 20;
+                }
+            };
+
+            const loadHistory = () => {
+                try {
+                    const raw = localStorage.getItem(HISTORY_KEY);
+                    if (raw) {
+                        const arr = JSON.parse(raw);
+                        if (Array.isArray(arr)) {
+                            historyList.value = arr;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('读取历史失败', e);
+                }
+            };
+
+            const formatDate = (ts) => {
+                const d = new Date(ts);
+                if (Number.isNaN(d.getTime())) return '';
+                const pad = (n) => String(n).padStart(2, '0');
+                return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            };
+
+            const openHistoryDetail = (item) => {
+                historyDetailItem.value = item;
+                historyDetailVisible.value = true;
+            };
+
+            const closeHistoryDetailModal = () => {
+                historyDetailVisible.value = false;
+                historyDetailItem.value = null;
+            };
+
+            const copyHistoryDetail = async () => {
+                if (!historyDetailItem.value) return;
+                const item = historyDetailItem.value;
+                const text = [
+                    `【时间】${formatDate(item.createdAt)}`,
+                    `【来源】${item.isUrl ? (item.link || '链接') : '手录片段'}`,
+                    `【关键词】${(item.keywords || []).join('、')}`,
+                    `【主体】${item.summary || ''}`,
+                    `【细读】${item.deep_analysis || ''}`
+                ].join('\n');
+                try {
+                    await navigator.clipboard.writeText(text);
+                    alert('已复制到剪贴板');
+                } catch (e) {
+                    console.warn('复制失败', e);
+                }
+            };
+
+            const restoreFromHistory = (mode) => {
+                if (!historyDetailItem.value) return;
+                const item = historyDetailItem.value;
+                // 恢复分析结果与原文内容
+                lastContent.value = item.content || '';
+                lastSourceInfo.value = item.sourceInfo || '';
+                analysisResult.value = {
+                    keywords: item.keywords || [],
+                    summary: item.summary || '',
+                    deep_analysis: item.deep_analysis || ''
+                };
+                // 恢复输入框便于查看来源
+                articleInput.value = item.isUrl ? (item.link || '') : '';
+                manualInput.value = '';
+                fileContent.value = '';
+                uploadedFileName.value = '';
+                analysisError.value = '';
+                extraInputExpanded.value = false;
+                // 关闭历史详情浮窗
+                historyDetailVisible.value = false;
+
+                if (mode === 'home') {
+                    currentTab.value = 'home';
+                    // 回到首页顶部
+                    if (mainScroll.value) {
+                        mainScroll.value.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                } else if (mode === 'hc') {
+                    currentTab.value = 'library';
+                    openHcConfig();
+                } else if (mode === 'sl') {
+                    currentTab.value = 'plan';
+                    openSlConfig();
+                }
+            };
+
+            const deleteHistory = (id) => {
+                if (!confirm('确认删除此条研读记录？')) return;
+                if (!confirm('删除后不可恢复，仍要删除吗？')) return;
+                historyList.value = historyList.value.filter(item => item.id !== id);
+                try {
+                    localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList.value));
+                } catch (e) {
+                    console.warn('更新本地历史失败', e);
+                }
+                if (historyDetailItem.value && historyDetailItem.value.id === id) {
+                    historyDetailVisible.value = false;
+                    historyDetailItem.value = null;
+                }
+            };
+
+            onMounted(() => {
+                if (mainScroll.value) {
+                    mainScroll.value.addEventListener('scroll', handleScroll);
+                }
+                loadHistory();
+            });
+
+            return {
+                currentTab,
+                tabs,
+                switchTab,
+                isScrolled,
+                mainScroll,
+                articleInput,
+                extraInputExpanded,
+                manualInput,
+                fileInput,
+                uploadedFileName,
+                analysisLoading,
+                analysisError,
+                analysisResult,
+                summaryParagraphs,
+                deepParagraphs,
+                toggleExtraInput,
+                triggerFile,
+                handleFile,
+                analyzeArticle,
+                aiMiniVisible,
+                aiMiniCardVisible,
+                aiMiniLoading,
+                aiMiniX,
+                aiMiniY,
+                aiMiniAnalysis,
+                aiMiniTopic,
+                closeAiMini,
+                openAiMini,
+                toggleMiniDialog,
+                // 拓展相关
+                expansionConfigVisible,
+                expansionResultVisible,
+                expansionLoading,
+                expansionLength,
+                expansionDeviation,
+                expansionParagraphs,
+                expansionLengthOptions,
+                currentExpansionInfo,
+                openExpansionConfig,
+                closeExpansionConfig,
+                runExpansion,
+                openExpansionDetail,
+                closeExpansionResult,
+                // 行测相关
+                hcConfigVisible,
+                hcQuestionsVisible,
+                hcGenerating,
+                hcQuestions,
+                hcSelectedTypes,
+                hcQuestionCount,
+                hcDifficulty,
+                hcDeviation,
+                hcAnswers,
+                hcTimerDisplay,
+                hcScoreSummary,
+                hcTypeOptions,
+                openHcConfig,
+                closeHcConfig,
+                toggleHcType,
+                startHcGeneration,
+                selectHcOption,
+                submitHcExam,
+                closeHcQuestions,
+                hcExplainVisible,
+                hcExplainLoading,
+                hcExplainQuestion,
+                hcExplainContent,
+                openHcAiExplain,
+                closeHcExplain,
+                // 申论相关
+                slConfigVisible,
+                slGenerating,
+                slQuestions,
+                slSelectedTypes,
+                slDifficulty,
+                slDeviation,
+                slTypeOptions,
+                openSlConfig,
+                closeSlConfig,
+                toggleSlType,
+                startSlGeneration,
+                runSlAiAnswer,
+                runSlAiScore,
+                runSlAiScoreAi,
+                calcChars,
+                // 历史相关
+                historyList,
+                historyDetailVisible,
+                historyDetailItem,
+                openHistoryDetail,
+                closeHistoryDetailModal,
+                copyHistoryDetail,
+                restoreFromHistory,
+                deleteHistory,
+                formatDate
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
